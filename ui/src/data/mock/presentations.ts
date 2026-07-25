@@ -1,0 +1,50 @@
+import { Presentation } from "../../types";
+import { MOCK_USERS } from "./users";
+
+export const MOCK_PRESENTATIONS: Presentation[] = [
+  {
+    id: "PRES-2026-0041",
+    proposalId: "PROP-2026-0012",
+    title: "Microsegmentation at Scale with eBPF & Envoy Mesh",
+    presenter: MOCK_USERS[0],
+    category: "Systems Architecture",
+    status: "scheduled",
+    startsAt: "2026-08-12T14:00:00Z",
+    durationMinutes: 45,
+    timezone: "Europe/London",
+    locationType: "hybrid",
+    location: "Main Tech Auditorium / Google Meet",
+    meetingUrl: "https://meet.google.com/birtu-ztm-2026",
+    capacity: 100,
+    attendeeCount: 42,
+    agenda: [
+      { id: "ag1", title: "Problem Context & Modern Perimeter Limits", durationMinutes: 10, description: "Why conventional firewalls collapse in Kubernetes.", completed: false },
+      { id: "ag2", title: "eBPF vs Sidecar envoy latency profiling", durationMinutes: 20, description: "Live benchmark analysis and metrics.", completed: false },
+      { id: "ag3", title: "Interactive Q&A and Deployment Guide", durationMinutes: 15, description: "Audience questions and rollout plan.", completed: false },
+    ],
+    quizId: "QUIZ-2026-0188",
+    recordingUrl: "",
+  },
+  {
+    id: "PRES-2026-0035",
+    proposalId: "PROP-2026-0008",
+    title: "Accelerating Node.js Crypto with Rust N-API Bindings",
+    presenter: MOCK_USERS[1],
+    category: "Programming",
+    status: "completed",
+    startsAt: "2026-06-28T15:00:00Z",
+    durationMinutes: 60,
+    timezone: "Europe/London",
+    locationType: "video",
+    meetingUrl: "https://meet.google.com/birtu-rust-ffi",
+    capacity: 150,
+    attendeeCount: 88,
+    agenda: [
+      { id: "ag10", title: "JS Runtime Limits in High Density Cryptography", durationMinutes: 15, description: "Overview of Node V8 event loop blocks.", completed: true },
+      { id: "ag11", title: "Rust N-API Interop", durationMinutes: 30, description: "Code walkthrough and memory layout.", completed: true },
+      { id: "ag12", title: "Q&A and Benchmark Results", durationMinutes: 15, description: "Live benchmark run.", completed: true },
+    ],
+    quizId: "QUIZ-2026-0140",
+    recordingUrl: "https://birtucan-internal.s3.amazonaws.com/recordings/rust-ffi-2026.mp4",
+  },
+];

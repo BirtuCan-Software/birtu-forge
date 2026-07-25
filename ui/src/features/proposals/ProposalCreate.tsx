@@ -1,0 +1,612 @@
+import { FC, useState } from "react";
+import { Save, Send, Plus, Trash2, AlertCircle, CheckSquare, ArrowLeft, Sparkles, HelpCircle, Wand2, RotateCcw, Loader2 } from "lucide-react";
+import { useAppStore } from "../../stores/useAppStore";
+import { TechnicalCategory, Difficulty, DeliverableType, ResourceItem, Deliverable } from "../../types";
+import { TECHNICAL_CATEGORIES } from "../../constants";
+
+export const ProposalCreate: FC = () => {
+  const { currentUser, createProposal, submitProposal, navigate, addToast, users, startProposalTour } = useAppStore();
+
+  const [title, setTitle] = useState("");
+  const [category, setCategory] = useState<TechnicalCategory>("Engineering");
+  const [difficulty, setDifficulty] = useState<Difficulty>("intermediate");
+  const [tagInput, setTagInput] = useState("Performance, Optimization");
+  const [problemStatement, setProblemStatement] = useState("");
+  const [outcomes, setOutcomes] = useState<string>("Page speed benchmark report\nReusable caching configuration guide");
+  const [scope, setScope] = useState("");
+  const [outOfScope, setOutOfScope] = useState("");
+  const [timeEstimate, setTimeEstimate] = useState("20 hours");
+  const [targetCompletionDate, setTargetCompletionDate] = useState("2026-09-30");
+  const [presentationDurationMinutes, setPresentationDurationMinutes] = useState<number>(30);
+
+  const reviewers = users.filter((u) => u.role === "admin");
+  const [selectedReviewerId, setSelectedReviewerId] = useState(reviewers[0]?.id || "");
+
+  const [resources, setResources] = useState<Array<{ title: string; url: string; type: any }>>([
+    { title: "Core Specification Doc", url: "https://birtucansoftware.com/specs", type: "doc" },
+  ]);
+
+  const [deliverables, setDeliverables] = useState<Array<{ title: string; type: DeliverableType; requirement: "mandatory" | "optional" }>>([
+    { title: "Performance Research Report", type: "written_document", requirement: "mandatory" },
+    { title: "Team Presentation Slides", type: "presentation_slides", requirement: "mandatory" },
+  ]);
+
+  const [policyConfirmed, setPolicyConfirmed] = useState(false);
+  const [showSubmitConfirm, setShowSubmitConfirm] = useState(false);
+  const [isAutoFilled, setIsAutoFilled] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const handleAddResource = () => {
+    setResources([...resources, { title: "", url: "", type: "doc" }]);
+  };
+
+  const handleRemoveResource = (index: number) => {
+    setResources(resources.filter((_, i) => i !== index));
+  };
+
+  const handleAddDeliverable = () => {
+    setDeliverables([...deliverables, { title: "", type: "code_repository", requirement: "optional" }]);
+  };
+
+  const handleRemoveDeliverable = (index: number) => {
+    setDeliverables(deliverables.filter((_, i) => i !== index));
+  };
+
+  const handleAutoFillSample = () => {
+    setTitle("Web Application Performance & Caching Optimization");
+    setCategory("Engineering");
+    setDifficulty("intermediate");
+    setTagInput("Performance, Caching, Optimization, Web");
+    setProblemStatement(
+      "Page load times on mobile devices currently exceed 3 seconds, resulting in reduced user engagement and slower dashboard rendering."
+    );
+    setOutcomes(
+      "Comprehensive page speed analysis report\nReusable image compression & lazy loading utility\nUpdated team guidelines for browser caching"
+    );
+    setScope(
+      "Covers front-end asset bundling, image compression, browser caching headers, and lazy loading components."
+    );
+    setOutOfScope(
+      "Database server migrations, back-end re-architecture, or hosting vendor changes."
+    );
+    setTimeEstimate("20 hours");
+    setTargetCompletionDate("2026-09-30");
+    setPresentationDurationMinutes(30);
+    setDeliverables([
+      { title: "Performance Optimization Presentation Slides", type: "presentation_slides", requirement: "mandatory" },
+      { title: "Web Caching Guidelines Report", type: "written_document", requirement: "mandatory" },
+      { title: "Asset Bundling Sample Code", type: "code_repository", requirement: "optional" },
+    ]);
+    setPolicyConfirmed(true);
+    setIsAutoFilled(true);
+    addToast("info", "Sample proposal auto-filled! Review fields and click Submit for Review.");
+  };
+
+  const handleResetForm = () => {
+    setTitle("");
+    setCategory("Engineering");
+    setDifficulty("intermediate");
+    setTagInput("");
+    setProblemStatement("");
+    setOutcomes("");
+    setScope("");
+    setOutOfScope("");
+    setTimeEstimate("20 hours");
+    setTargetCompletionDate("2026-09-30");
+    setPresentationDurationMinutes(30);
+    setDeliverables([
+      { title: "", type: "presentation_slides", requirement: "mandatory" },
+    ]);
+    setResources([]);
+    setPolicyConfirmed(false);
+    setIsAutoFilled(false);
+    addToast("info", "Proposal form reset to blank defaults.");
+  };
+
+  const validate = (): string | null => {
+    if (!title.trim()) return "Title is required.";
+    if (title.length > 160) return "Title must be 160 characters or less.";
+    if (!problemStatement.trim()) return "Problem statement is required.";
+    if (!scope.trim()) return "Scope is required.";
+
+    const hasMandatory = deliverables.some(
+      (d) => d.requirement === "mandatory" && (d.type === "presentation_slides" || d.type === "written_document")
+    );
+    if (!hasMandatory) {
+      return "Add at least one mandatory deliverable: Presentation Slides or Written Document.";
+    }
+
+    if (!selectedReviewerId) return "Reviewer selection is required.";
+    if (!policyConfirmed) return "You must confirm technical compliance policy checkbox.";
+
+    return null;
+  };
+
+  const handleSaveDraft = () => {
+    if (isSubmitting) return;
+    const err = validate();
+    if (err && !title.trim()) {
+      addToast("error", err);
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      const reviewer = users.find((u) => u.id === selectedReviewerId);
+      const tags = tagInput.split(",").map((t) => t.trim()).filter(Boolean);
+
+      const prop = createProposal({
+        title,
+        category,
+        difficulty,
+        tags,
+        problemStatement,
+        expectedOutcomes: outcomes.split("\n").filter(Boolean),
+        scope,
+        outOfScope,
+        timeEstimate,
+        targetCompletionDate,
+        presentationDurationMinutes,
+        reviewer,
+        status: "draft",
+      });
+
+      addToast("success", "Draft proposal saved successfully!");
+      navigate(`/proposals/${prop.id}`);
+    } catch (e) {
+      addToast("error", "Failed to save draft proposal.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleSubmit = () => {
+    if (isSubmitting) return;
+    const err = validate();
+    if (err) {
+      addToast("error", err);
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      const reviewer = users.find((u) => u.id === selectedReviewerId);
+      const tags = tagInput.split(",").map((t) => t.trim()).filter(Boolean);
+
+      const prop = createProposal({
+        title,
+        category,
+        difficulty,
+        tags,
+        problemStatement,
+        expectedOutcomes: outcomes.split("\n").filter(Boolean),
+        scope,
+        outOfScope,
+        timeEstimate,
+        targetCompletionDate,
+        presentationDurationMinutes,
+        reviewer,
+        status: "pending_review",
+      });
+
+      submitProposal(prop.id);
+      addToast("success", "Proposal submitted for review successfully!");
+      navigate(`/proposals/${prop.id}`);
+    } catch (e) {
+      addToast("error", "Failed to submit proposal for review.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="w-full max-w-5xl mx-auto space-y-4 sm:space-y-6 pb-6 px-0.5 sm:px-0">
+      {/* Top Navigation Row */}
+      <div className="flex items-center justify-between gap-3 bg-[var(--surface-1)] p-3 sm:p-4 rounded-xl border border-[var(--border-subtle)] shadow-xs">
+        <button
+          onClick={() => navigate("/proposals")}
+          disabled={isSubmitting}
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors cursor-pointer disabled:opacity-50"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          Back to Proposals
+        </button>
+
+        <button
+          onClick={handleSaveDraft}
+          disabled={isSubmitting}
+          className="inline-flex items-center gap-2 rounded-lg bg-[var(--surface-2)] border border-[var(--border-strong)] hover:bg-[var(--surface-3)] px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)] transition-colors cursor-pointer whitespace-nowrap disabled:opacity-50"
+        >
+          {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+          Save Draft
+        </button>
+      </div>
+
+      {/* Page Heading Section (Separate Line) */}
+      <div className="border-b border-[var(--border-subtle)] pb-4 sm:pb-6">
+        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-primary)]">
+          Create Technical Research Proposal
+        </h1>
+        <p className="text-xs text-[var(--text-secondary)] mt-1">
+          Submit peer-reviewed proposals for continuous engineering competence validation.
+        </p>
+      </div>
+
+      {/* Tour & Auto-fill Helper Banner for Newcomers */}
+      <div className="bg-gradient-to-r from-[var(--tangelo-500)]/15 via-[var(--surface-1)] to-[var(--surface-1)] border border-[var(--tangelo-500)]/30 rounded-xl p-3.5 sm:p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-xs">
+        <div className="flex items-center gap-3">
+          <div className="h-9 w-9 rounded-lg bg-[var(--tangelo-500)]/20 text-[var(--tangelo-500)] flex items-center justify-center shrink-0 border border-[var(--tangelo-500)]/40">
+            <Sparkles className="h-5 w-5" />
+          </div>
+          <div>
+            <h3 className="text-xs font-bold text-[var(--text-primary)] flex items-center gap-2">
+              New to Submitting Proposals?
+            </h3>
+            <p className="text-[11px] text-[var(--text-secondary)]">
+              Take the guided 5-step tour or auto-fill a sample proposal to get started quickly.
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2 w-full sm:w-auto shrink-0">
+          <button
+            onClick={() => startProposalTour()}
+            className="flex-1 sm:flex-initial px-3 py-1.5 rounded-lg bg-[var(--surface-2)] hover:bg-[var(--surface-3)] border border-[var(--border-strong)] text-xs font-semibold text-[var(--text-primary)] transition-colors cursor-pointer flex items-center justify-center gap-1.5"
+          >
+            <HelpCircle className="h-3.5 w-3.5 text-[var(--tangelo-500)]" />
+            Guided Tour
+          </button>
+          {isAutoFilled ? (
+            <button
+              onClick={handleResetForm}
+              className="flex-1 sm:flex-initial px-3 py-1.5 rounded-lg bg-[var(--surface-2)] hover:bg-[var(--surface-3)] border border-[var(--border-strong)] text-xs font-bold text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors cursor-pointer flex items-center justify-center gap-1.5"
+            >
+              <RotateCcw className="h-3.5 w-3.5 text-[var(--text-tertiary)]" />
+              Reset Form
+            </button>
+          ) : (
+            <button
+              onClick={handleAutoFillSample}
+              className="flex-1 sm:flex-initial px-3 py-1.5 rounded-lg bg-[var(--tangelo-500)]/20 hover:bg-[var(--tangelo-500)]/30 border border-[var(--tangelo-500)]/40 text-xs font-bold text-[var(--tangelo-500)] transition-colors cursor-pointer flex items-center justify-center gap-1.5"
+            >
+              <Wand2 className="h-3.5 w-3.5" />
+              Auto-fill Sample
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Form Card Container */}
+      <div className="space-y-6 sm:space-y-8 bg-[var(--surface-1)] border border-[var(--border-subtle)] rounded-2xl p-3.5 sm:p-8 shadow-xs">
+        {/* A. Core Information */}
+        <div className="space-y-4">
+          <h2 className="text-sm font-mono-data uppercase tracking-wider text-[var(--tangelo-500)] font-bold">
+            A. Core Metadata
+          </h2>
+
+          <div className="space-y-1">
+            <label className="text-xs font-semibold text-[var(--text-primary)]">
+              Proposal Title <span className="text-[var(--status-danger)]">*</span>
+            </label>
+            <input
+              type="text"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="e.g. Web Application Performance & Caching Optimization"
+              className="w-full rounded-lg bg-[var(--surface-2)] border border-[var(--border-strong)] focus:border-[var(--tangelo-500)] px-3 py-2 text-xs text-[var(--text-primary)] outline-none"
+              maxLength={160}
+            />
+            <div className="flex justify-between text-[10px] text-[var(--text-tertiary)] font-mono-data">
+              <span>Maximum 160 characters</span>
+              <span>{title.length}/160</span>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="space-y-1">
+              <label className="text-xs font-semibold text-[var(--text-primary)]">
+                Technical Category <span className="text-[var(--status-danger)]">*</span>
+              </label>
+              <select
+                value={category}
+                onChange={(e) => setCategory(e.target.value as TechnicalCategory)}
+                className="w-full rounded-lg bg-[var(--surface-2)] border border-[var(--border-strong)] px-3 py-2 text-xs text-[var(--text-primary)] outline-none"
+              >
+                {TECHNICAL_CATEGORIES.map((cat) => (
+                  <option key={cat} value={cat}>
+                    {cat}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-xs font-semibold text-[var(--text-primary)]">Difficulty</label>
+              <select
+                value={difficulty}
+                onChange={(e) => setDifficulty(e.target.value as Difficulty)}
+                className="w-full rounded-lg bg-[var(--surface-2)] border border-[var(--border-strong)] px-3 py-2 text-xs text-[var(--text-primary)] outline-none"
+              >
+                <option value="introductory">Introductory</option>
+                <option value="intermediate">Intermediate</option>
+                <option value="advanced">Advanced</option>
+                <option value="expert">Expert</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="space-y-1">
+            <label className="text-xs font-semibold text-[var(--text-primary)]">
+              Tags (comma separated, 1-8 tags)
+            </label>
+            <input
+              type="text"
+              value={tagInput}
+              onChange={(e) => setTagInput(e.target.value)}
+              placeholder="Performance, Caching, Web, Optimization"
+              className="w-full rounded-lg bg-[var(--surface-2)] border border-[var(--border-strong)] px-3 py-2 text-xs text-[var(--text-primary)] outline-none"
+            />
+          </div>
+        </div>
+
+        {/* B. Research Definition */}
+        <div className="space-y-4 pt-4 border-t border-[var(--border-subtle)]">
+          <h2 className="text-sm font-mono-data uppercase tracking-wider text-[var(--tangelo-500)] font-bold">
+            B. Research Definition
+          </h2>
+
+          <div className="space-y-1">
+            <label className="text-xs font-semibold text-[var(--text-primary)]">
+              Problem Statement <span className="text-[var(--status-danger)]">*</span>
+            </label>
+            <textarea
+              value={problemStatement}
+              onChange={(e) => setProblemStatement(e.target.value)}
+              rows={3}
+              placeholder="Describe the problem, goal, or technical idea you want to research..."
+              className="w-full rounded-lg bg-[var(--surface-2)] border border-[var(--border-strong)] focus:border-[var(--tangelo-500)] p-3 text-xs text-[var(--text-primary)] outline-none"
+            />
+          </div>
+
+          <div className="space-y-1">
+            <label className="text-xs font-semibold text-[var(--text-primary)]">
+              Expected Outcomes (one per line)
+            </label>
+            <textarea
+              value={outcomes}
+              onChange={(e) => setOutcomes(e.target.value)}
+              rows={3}
+              placeholder="Page speed benchmark report&#10;Reusable caching configuration guide"
+              className="w-full rounded-lg bg-[var(--surface-2)] border border-[var(--border-strong)] p-3 text-xs text-[var(--text-primary)] outline-none"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="space-y-1">
+              <label className="text-xs font-semibold text-[var(--text-primary)]">
+                In Scope <span className="text-[var(--status-danger)]">*</span>
+              </label>
+              <textarea
+                value={scope}
+                onChange={(e) => setScope(e.target.value)}
+                rows={2}
+                placeholder="Covers web performance, image compression, and caching headers..."
+                className="w-full rounded-lg bg-[var(--surface-2)] border border-[var(--border-strong)] p-3 text-xs text-[var(--text-primary)] outline-none"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-xs font-semibold text-[var(--text-primary)]">Out of Scope</label>
+              <textarea
+                value={outOfScope}
+                onChange={(e) => setOutOfScope(e.target.value)}
+                rows={2}
+                placeholder="Database server migrations or cloud vendor changes..."
+                className="w-full rounded-lg bg-[var(--surface-2)] border border-[var(--border-strong)] p-3 text-xs text-[var(--text-primary)] outline-none"
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* C. Deliverable Plan */}
+        <div className="space-y-4 pt-4 border-t border-[var(--border-subtle)]">
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-mono-data uppercase tracking-wider text-[var(--tangelo-500)] font-bold">
+              C. Deliverable Plan
+            </h2>
+            <button
+              onClick={handleAddDeliverable}
+              className="text-xs font-bold text-[var(--tangelo-500)] hover:underline flex items-center gap-1"
+            >
+              <Plus className="h-3.5 w-3.5" /> Add Deliverable
+            </button>
+          </div>
+
+          <div className="space-y-3">
+            {deliverables.map((del, idx) => (
+              <div key={idx} className="p-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-2)] flex flex-col sm:flex-row sm:items-center gap-3">
+                <input
+                  type="text"
+                  value={del.title}
+                  onChange={(e) => {
+                    const next = [...deliverables];
+                    next[idx].title = e.target.value;
+                    setDeliverables(next);
+                  }}
+                  placeholder="Deliverable Title"
+                  className="w-full sm:flex-1 bg-[var(--surface-1)] border border-[var(--border-subtle)] rounded-lg px-3 py-1.5 text-xs text-[var(--text-primary)] outline-none min-w-0"
+                />
+
+                <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                  <select
+                    value={del.type}
+                    onChange={(e) => {
+                      const next = [...deliverables];
+                      next[idx].type = e.target.value as DeliverableType;
+                      setDeliverables(next);
+                    }}
+                    className="flex-1 sm:flex-initial bg-[var(--surface-1)] border border-[var(--border-subtle)] rounded-lg px-2.5 py-1.5 text-xs text-[var(--text-primary)] outline-none min-w-0"
+                  >
+                    <option value="presentation_slides">Presentation Slides</option>
+                    <option value="written_document">Written Document</option>
+                    <option value="code_repository">Code Repository</option>
+                    <option value="working_prototype">Working Prototype</option>
+                    <option value="cheat_sheet">Cheat Sheet</option>
+                    <option value="performance_benchmark">Performance Benchmark</option>
+                  </select>
+
+                  <select
+                    value={del.requirement}
+                    onChange={(e) => {
+                      const next = [...deliverables];
+                      next[idx].requirement = e.target.value as any;
+                      setDeliverables(next);
+                    }}
+                    className="bg-[var(--surface-1)] border border-[var(--border-subtle)] rounded-lg px-2.5 py-1.5 text-xs text-[var(--text-primary)] outline-none"
+                  >
+                    <option value="mandatory">Mandatory</option>
+                    <option value="optional">Optional</option>
+                  </select>
+
+                  <button
+                    onClick={() => handleRemoveDeliverable(idx)}
+                    className="p-1.5 text-[var(--text-tertiary)] hover:text-[var(--status-danger)] cursor-pointer"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* D. Reviewer & Presentation Parameters */}
+        <div className="space-y-4 pt-4 border-t border-[var(--border-subtle)]">
+          <h2 className="text-sm font-mono-data uppercase tracking-wider text-[var(--tangelo-500)] font-bold">
+            D. Reviewer & Presentation
+          </h2>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="space-y-1">
+              <label className="text-xs font-semibold text-[var(--text-primary)]">
+                Assigned Reviewer <span className="text-[var(--status-danger)]">*</span>
+              </label>
+              <select
+                value={selectedReviewerId}
+                onChange={(e) => setSelectedReviewerId(e.target.value)}
+                className="w-full rounded-lg bg-[var(--surface-2)] border border-[var(--border-strong)] px-3 py-2 text-xs text-[var(--text-primary)] outline-none"
+              >
+                {reviewers.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.name} ({r.title})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-xs font-semibold text-[var(--text-primary)]">Target Date</label>
+              <input
+                type="date"
+                value={targetCompletionDate}
+                onChange={(e) => setTargetCompletionDate(e.target.value)}
+                className="w-full rounded-lg bg-[var(--surface-2)] border border-[var(--border-strong)] px-3 py-2 text-xs text-[var(--text-primary)] outline-none"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-xs font-semibold text-[var(--text-primary)]">Presentation Duration</label>
+              <select
+                value={presentationDurationMinutes}
+                onChange={(e) => setPresentationDurationMinutes(Number(e.target.value))}
+                className="w-full rounded-lg bg-[var(--surface-2)] border border-[var(--border-strong)] px-3 py-2 text-xs text-[var(--text-primary)] outline-none"
+              >
+                <option value={15}>15 Minutes</option>
+                <option value={30}>30 Minutes</option>
+                <option value={45}>45 Minutes</option>
+                <option value={60}>60 Minutes</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        {/* E. Confirmation Checkbox */}
+        <div className="pt-4 border-t border-[var(--border-subtle)] flex items-start gap-3">
+          <input
+            type="checkbox"
+            id="policy-confirm"
+            checked={policyConfirmed}
+            onChange={(e) => setPolicyConfirmed(e.target.checked)}
+            className="mt-1 h-4 w-4 rounded bg-[var(--surface-2)] border-[var(--border-strong)] text-[var(--tangelo-500)] focus:ring-0 cursor-pointer"
+          />
+          <label htmlFor="policy-confirm" className="text-xs text-[var(--text-secondary)] leading-relaxed cursor-pointer">
+            I confirm this research proposal is strictly technical, aligned with Birtucan Software engineering competencies, and satisfies category review standards.
+          </label>
+        </div>
+
+        {/* Bottom Form Action Buttons */}
+        <div className="pt-6 border-t border-[var(--border-subtle)] flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+          <button
+            type="button"
+            onClick={handleSaveDraft}
+            disabled={isSubmitting}
+            className="px-4 py-2.5 rounded-xl bg-[var(--surface-2)] border border-[var(--border-strong)] hover:bg-[var(--surface-3)] text-xs font-semibold text-[var(--text-primary)] transition-colors cursor-pointer flex items-center justify-center gap-2 disabled:opacity-50"
+          >
+            {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+            Save Draft
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowSubmitConfirm(true)}
+            disabled={isSubmitting}
+            className="px-6 py-3 rounded-xl bg-[var(--tangelo-500)] hover:bg-[var(--tangelo-600)] text-xs font-bold text-[var(--text-on-tangelo)] shadow-lg shadow-[var(--tangelo-500)]/20 transition-all cursor-pointer flex items-center justify-center gap-2 disabled:opacity-50"
+          >
+            {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+            Submit for Review
+          </button>
+        </div>
+      </div>
+
+      {/* Confirmation Modal */}
+      {showSubmitConfirm && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs">
+          <div className="bg-[var(--surface-1)] border border-[var(--border-subtle)] rounded-2xl p-6 max-w-md w-full space-y-4 shadow-2xl">
+            <h3 className="text-lg font-bold text-[var(--text-primary)]">Confirm Proposal Submission</h3>
+            <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+              Once submitted, proposal status changes to <span className="font-bold text-[var(--tangelo-500)]">Pending Review</span> and becomes read-only until returned by reviewer.
+            </p>
+
+            <div className="p-3 rounded-xl bg-[var(--surface-2)] border border-[var(--border-subtle)] text-xs space-y-1">
+              <div><span className="text-[var(--text-tertiary)]">Reviewer:</span> {users.find((u) => u.id === selectedReviewerId)?.name}</div>
+              <div><span className="text-[var(--text-tertiary)]">Target Deadline:</span> {targetCompletionDate}</div>
+            </div>
+
+            <div className="flex items-center justify-end gap-3 pt-2">
+              <button
+                type="button"
+                disabled={isSubmitting}
+                onClick={() => setShowSubmitConfirm(false)}
+                className="px-4 py-2 rounded-lg bg-[var(--surface-2)] text-xs font-semibold text-[var(--text-primary)] disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isSubmitting}
+                onClick={() => {
+                  setShowSubmitConfirm(false);
+                  handleSubmit();
+                }}
+                className="px-4 py-2 rounded-lg bg-[var(--tangelo-500)] text-xs font-semibold text-[var(--text-on-tangelo)] font-bold flex items-center gap-2 disabled:opacity-50"
+              >
+                {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                Confirm Submission
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
