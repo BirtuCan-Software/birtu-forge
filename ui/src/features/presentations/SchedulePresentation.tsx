@@ -1,9 +1,10 @@
-import { FC, useState, FormEvent } from "react";
+import { FC, useEffect, useState, FormEvent } from "react";
 import { Calendar, Clock, MapPin, Video, AlertCircle, CheckCircle2, ArrowLeft, Loader2 } from "lucide-react";
 import { useAppStore } from "../../stores/useAppStore";
+import { LoadingSkeleton } from "../../components/LoadingSkeleton";
 
 export const SchedulePresentation: FC = () => {
-  const { proposals, schedulePresentation, navigate, addToast } = useAppStore();
+  const { proposals, isRouteDataLoading, schedulePresentation, navigate, addToast } = useAppStore();
 
   const eligibleProposals = proposals.filter((p) => p.status === "in_progress" || p.status === "approved");
 
@@ -17,6 +18,12 @@ export const SchedulePresentation: FC = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const selectedProposal = proposals.find((p) => p.id === selectedProposalId);
+
+  useEffect(() => {
+    if (!selectedProposalId && eligibleProposals[0]) {
+      setSelectedProposalId(eligibleProposals[0].id);
+    }
+  }, [eligibleProposals, selectedProposalId]);
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -72,18 +79,22 @@ export const SchedulePresentation: FC = () => {
       <form onSubmit={handleSubmit} className="space-y-6 bg-[var(--surface-1)] border border-[var(--border-subtle)] rounded-2xl p-6 sm:p-8">
         <div className="space-y-1">
           <label className="text-xs font-semibold text-[var(--text-primary)]">Select Approved Research Proposal</label>
-          <select
-            value={selectedProposalId}
-            onChange={(e) => setSelectedProposalId(e.target.value)}
-            disabled={isSubmitting}
-            className="w-full rounded-lg bg-[var(--surface-2)] border border-[var(--border-strong)] p-2.5 text-xs text-[var(--text-primary)] outline-none disabled:opacity-50"
-          >
-            {eligibleProposals.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.id} - {p.title} ({p.category})
-              </option>
-            ))}
-          </select>
+          {isRouteDataLoading ? (
+            <LoadingSkeleton type="row" count={1} />
+          ) : (
+            <select
+              value={selectedProposalId}
+              onChange={(e) => setSelectedProposalId(e.target.value)}
+              disabled={isSubmitting}
+              className="w-full rounded-lg bg-[var(--surface-2)] border border-[var(--border-strong)] p-2.5 text-xs text-[var(--text-primary)] outline-none disabled:opacity-50"
+            >
+              {eligibleProposals.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.id} - {p.title} ({p.category})
+                </option>
+              ))}
+            </select>
+          )}
         </div>
 
         {selectedProposal && (

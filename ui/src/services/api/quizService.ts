@@ -1,86 +1,48 @@
-import { delay, PaginatedResponse } from "./client";
-import { db } from "../../lib/db";
-import { Quiz, QuizSubmission, QuizQuestion } from "../../types";
+import { apiClient } from "./client";
+import { Quiz, QuizSubmission } from "../../types";
 
 export const quizService = {
-  async getQuizzes(): Promise<Quiz[]> {
-    await delay();
-    return db.getQuizzes();
+  // 1. Fetch All Quizzes
+  async getQuizzes(params: { presentationId?: string; category?: string } = {}): Promise<Quiz[]> {
+    const response = await apiClient.get<Quiz[]>("/quizzes", { params });
+    return response.data;
   },
 
-  async getQuizById(id: string): Promise<Quiz | null> {
-    await delay();
-    const list = db.getQuizzes();
-    return list.find((q) => q.id === id) || null;
+  // 2. Fetch Quiz Details by ID
+  async getQuizById(id: string): Promise<Quiz> {
+    const response = await apiClient.get<Quiz>(`/quizzes/${id}`);
+    return response.data;
   },
 
-  async getQuizSubmissions(): Promise<QuizSubmission[]> {
-    await delay();
-    return db.getQuizSubmissions();
-  },
-
+  // 3. Create Draft Quiz
   async createQuiz(data: Partial<Quiz>): Promise<Quiz> {
-    await delay();
-    const list = db.getQuizzes();
-    const newId = `QUIZ-${new Date().getFullYear()}-${String(list.length + 10).padStart(4, "0")}`;
-    const newQuiz: Quiz = {
-      id: newId,
-      presentationId: data.presentationId || "",
-      title: data.title || "Untitled Knowledge Evaluation",
-      instructions: data.instructions || "Complete all questions to earn competency points.",
-      category: data.category || "Engineering",
-      status: "published",
-      passingScorePercent: data.passingScorePercent || 80,
-      highScoreThresholdPercent: data.highScoreThresholdPercent || 95,
-      opensAt: data.opensAt || new Date().toISOString(),
-      closesAt: data.closesAt || new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
-      timeLimitMinutes: data.timeLimitMinutes || 15,
-      maxAttempts: data.maxAttempts || 2,
-      competencyBoostEnabled: true,
-      questions: data.questions || [],
-    };
-
-    const updated = [newQuiz, ...list];
-    db.saveQuizzes(updated);
-    return newQuiz;
+    const response = await apiClient.post<Quiz>("/quizzes", data);
+    return response.data;
   },
 
-  async submitQuiz(quizId: string, answers: Record<string, string>, userId: string, userName: string): Promise<QuizSubmission> {
-    await delay();
-    const quizzes = db.getQuizzes();
-    const targetQuiz = quizzes.find((q) => q.id === quizId);
-    if (!targetQuiz) throw new Error("Quiz not found");
+  // 4. Update Quiz & Question Bank
+  async updateQuiz(id: string, quizData: Partial<Quiz>): Promise<Quiz> {
+    const response = await apiClient.put<Quiz>(`/quizzes/${id}`, quizData);
+    return response.data;
+  },
 
-    let totalPoints = 0;
-    let earnedPoints = 0;
+  // 5. Publish Quiz
+  async publishQuiz(id: string): Promise<Quiz> {
+    const response = await apiClient.post<Quiz>(`/quizzes/${id}/publish`);
+    return response.data;
+  },
 
-    targetQuiz.questions.forEach((q) => {
-      totalPoints += q.points || 10;
-      const userAns = (answers[q.id] || "").trim().toLowerCase();
-      const correctAns = (q.correctAnswer || "").trim().toLowerCase();
-      if (userAns === correctAns) {
-        earnedPoints += q.points || 10;
-      }
-    });
+  // 6. Delete Quiz
+  async deleteQuiz(id: string): Promise<{ message: string }> {
+    const response = await apiClient.delete<{ message: string }>(`/quizzes/${id}`);
+    return response.data;
+  },
 
-    const scorePercent = totalPoints > 0 ? Math.round((earnedPoints / totalPoints) * 100) : 100;
-    const passed = scorePercent >= targetQuiz.passingScorePercent;
-    const boost = passed ? Number((scorePercent * 0.15).toFixed(1)) : 0;
-
-    const newSubmission: QuizSubmission = {
-      id: `sub_${Date.now()}`,
-      quizId,
-      userId,
-      userName,
-      scorePercent,
-      passed,
-      submittedAt: new Date().toISOString(),
+  // 7. Submit Quiz Assessment Answers & Auto-Evaluate
+  async submitQuiz(quizId: string, answers: Record<string, string>): Promise<QuizSubmission> {
+    const response = await apiClient.post<QuizSubmission>(`/quizzes/${quizId}/submit`, {
       answers,
-      competencyBoostEarned: boost,
-    };
-
-    const submissions = db.getQuizSubmissions();
-    db.saveQuizSubmissions([newSubmission, ...submissions]);
-    return newSubmission;
+    });
+    return response.data;
   },
 };

@@ -19,39 +19,18 @@ export function ensure16Categories(existing?: CategoryScore[]): CategoryScore[] 
     });
   }
 
-  const defaultScores: Record<TechnicalCategory, number> = {
-    "Engineering": 85.0,
-    "Programming": 88.0,
-    "Frameworks": 79.5,
-    "AI & Machine Learning": 62.0,
-    "DevOps": 74.0,
-    "Systems Architecture": 78.4,
-    "Research Papers": 91.0,
-    "Testing & Security": 81.2,
-    "Cloud Infrastructure": 83.0,
-    "Data Engineering & Analytics": 76.8,
-    "Cybersecurity & Governance": 84.5,
-    "Mobile & Edge Computing": 71.2,
-    "Quantum & Novel Computing": 65.0,
-    "Frontend & UI/UX": 89.2,
-    "Database & Storage Systems": 82.0,
-    "Distributed Systems & Networking": 87.5,
-  };
-
   return TECHNICAL_CATEGORIES.map((cat) => {
     if (map.has(cat)) {
       return map.get(cat)!;
     }
-    const score = defaultScores[cat] || 72.0;
-    const level = getCompetencyLevel(score);
     return {
       category: cat,
-      score,
-      level,
-      trend: 2.5,
-      researchContribution: Math.round(score * 0.55),
-      quizContribution: Math.round(score * 0.45),
-      evidenceCount: 4,
+      score: 0,
+      level: "Emerging",
+      trend: 0,
+      researchContribution: 0,
+      quizContribution: 0,
+      evidenceCount: 0,
     };
   });
 }

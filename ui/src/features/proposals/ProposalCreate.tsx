@@ -1,11 +1,12 @@
-import { FC, useState } from "react";
+import { FC, useEffect, useState } from "react";
 import { Save, Send, Plus, Trash2, AlertCircle, CheckSquare, ArrowLeft, Sparkles, HelpCircle, Wand2, RotateCcw, Loader2 } from "lucide-react";
 import { useAppStore } from "../../stores/useAppStore";
+import { LoadingSkeleton } from "../../components/LoadingSkeleton";
 import { TechnicalCategory, Difficulty, DeliverableType, ResourceItem, Deliverable } from "../../types";
 import { TECHNICAL_CATEGORIES } from "../../constants";
 
 export const ProposalCreate: FC = () => {
-  const { currentUser, createProposal, submitProposal, navigate, addToast, users, startProposalTour } = useAppStore();
+  const { currentUser, createProposal, submitProposal, navigate, addToast, users, isRouteDataLoading, startProposalTour } = useAppStore();
 
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState<TechnicalCategory>("Engineering");
@@ -21,6 +22,12 @@ export const ProposalCreate: FC = () => {
 
   const reviewers = users.filter((u) => u.role === "admin");
   const [selectedReviewerId, setSelectedReviewerId] = useState(reviewers[0]?.id || "");
+
+  useEffect(() => {
+    if (!selectedReviewerId && reviewers[0]) {
+      setSelectedReviewerId(reviewers[0].id);
+    }
+  }, [reviewers, selectedReviewerId]);
 
   const [resources, setResources] = useState<Array<{ title: string; url: string; type: any }>>([
     { title: "Core Specification Doc", url: "https://birtucansoftware.com/specs", type: "doc" },
@@ -491,17 +498,21 @@ export const ProposalCreate: FC = () => {
               <label className="text-xs font-semibold text-[var(--text-primary)]">
                 Assigned Reviewer <span className="text-[var(--status-danger)]">*</span>
               </label>
-              <select
-                value={selectedReviewerId}
-                onChange={(e) => setSelectedReviewerId(e.target.value)}
-                className="w-full rounded-lg bg-[var(--surface-2)] border border-[var(--border-strong)] px-3 py-2 text-xs text-[var(--text-primary)] outline-none"
-              >
-                {reviewers.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {r.name} ({r.title})
-                  </option>
-                ))}
-              </select>
+              {isRouteDataLoading ? (
+                <LoadingSkeleton type="row" count={1} />
+              ) : (
+                <select
+                  value={selectedReviewerId}
+                  onChange={(e) => setSelectedReviewerId(e.target.value)}
+                  className="w-full rounded-lg bg-[var(--surface-2)] border border-[var(--border-strong)] px-3 py-2 text-xs text-[var(--text-primary)] outline-none"
+                >
+                  {reviewers.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.name} ({r.title})
+                    </option>
+                  ))}
+                </select>
+              )}
             </div>
 
             <div className="space-y-1">

@@ -8,20 +8,22 @@ import {
 } from "lucide-react";
 import { useAppStore } from "../../stores/useAppStore";
 import { MetricCard } from "../../components/MetricCard";
+import { LoadingSkeleton } from "../../components/LoadingSkeleton";
 import { StatusBadge } from "../../components/Badge";
 import { formatDate } from "../../utils/format";
 import { ViewModeToggle, getDefaultViewMode, ViewMode } from "../../components/ViewModeToggle";
 import { competencyService } from "../../services/api";
 
 export const OrganizationDashboard: FC = () => {
-  const { proposals, presentations, navigate } = useAppStore();
+  const { proposals, presentations, isRouteDataLoading, navigate } = useAppStore();
   const [viewMode, setViewMode] = useState<ViewMode>(() => getDefaultViewMode("grid"));
 
-  const { data: metrics } = useQuery({
+  const { data: metrics, isLoading: isMetricsLoading } = useQuery({
     queryKey: ["orgMetrics"],
     queryFn: () => competencyService.getOrgMetrics(),
   });
 
+  const isLoading = isRouteDataLoading || isMetricsLoading;
   const overdueProposals = proposals.filter((p) => p.status === "overdue");
 
   return (
@@ -39,34 +41,38 @@ export const OrganizationDashboard: FC = () => {
       </div>
 
       {/* KPI Cards */}
+      {isLoading ? (
+        <LoadingSkeleton type="metric" count={4} />
+      ) : (
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 max-w-3xl">
         <MetricCard
           label="Active Research Topics"
-          value={proposals.length}
+          value={metrics?.activeResearchTopicsCount ?? proposals.length}
           unit="active"
           icon={<Layers className="h-4 w-4 text-[var(--tangelo-500)]" />}
         />
         <MetricCard
           label="Upcoming Showcase Slots"
-          value={presentations.filter((p) => p.status === "scheduled").length}
+          value={metrics?.upcomingShowcaseSlotsCount ?? presentations.filter((p) => p.status === "scheduled").length}
           unit="sessions"
           icon={<Users className="h-4 w-4 text-[var(--status-progress)]" />}
         />
         <MetricCard
           label="Overdue Research"
-          value={overdueProposals.length}
+          value={metrics?.overdueResearchCount ?? overdueProposals.length}
           unit="flagged"
           icon={<AlertOctagon className="h-4 w-4 text-[var(--status-danger)]" />}
         />
         <MetricCard
           label="Skill Coverage Index"
-          value={metrics?.skillCoverageIndex || "84.2"}
+          value={metrics?.skillCoverageIndex ?? 0}
           unit="/ 100"
-          trend={{ value: metrics?.skillCoverageTargetTrend || 4.1, label: "org target met" }}
+          trend={metrics?.skillCoverageTargetTrend ? { value: metrics.skillCoverageTargetTrend, label: "org target met" } : undefined}
           icon={<Award className="h-4 w-4 text-[var(--status-success)]" />}
           highlight
         />
       </div>
+      )}
 
       {/* Aggregate Skill Coverage Heatmap */}
       <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-1)] p-6 space-y-4">
@@ -77,9 +83,12 @@ export const OrganizationDashboard: FC = () => {
             </h2>
             <p className="text-xs text-[var(--text-secondary)]">Competency level density across categories</p>
           </div>
-          <span className="text-xs font-mono-data text-[var(--text-tertiary)]">Updated {metrics?.lastUpdated || "2026-07-24"}</span>
+          <span className="text-xs font-mono-data text-[var(--text-tertiary)]">Updated {metrics?.lastUpdated || "never"}</span>
         </div>
 
+        {isLoading ? (
+          <LoadingSkeleton type="grid" count={4} />
+        ) : (
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           {(metrics?.heatmap || []).map((item) => (
             <div
@@ -100,6 +109,7 @@ export const OrganizationDashboard: FC = () => {
             </div>
           ))}
         </div>
+        )}
       </div>
 
       {/* Active Research & Overdue Panel */}
@@ -110,7 +120,9 @@ export const OrganizationDashboard: FC = () => {
             <ViewModeToggle viewMode={viewMode} onChange={setViewMode} />
           </div>
 
-          {viewMode === "grid" ? (
+          {isLoading ? (
+            <LoadingSkeleton type={viewMode === "grid" ? "grid" : "row"} count={6} />
+          ) : viewMode === "grid" ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {proposals.map((p) => (
                 <div
@@ -176,7 +188,9 @@ export const OrganizationDashboard: FC = () => {
           <p className="text-xs text-[var(--text-secondary)]">Proposals requiring administrative extension resets</p>
 
           <div className="space-y-3">
-            {overdueProposals.length === 0 ? (
+            {isLoading ? (
+              <LoadingSkeleton type="row" count={3} />
+            ) : overdueProposals.length === 0 ? (
               <div className="p-4 rounded-xl bg-[var(--surface-2)] text-xs text-[var(--text-secondary)]">
                 No overdue research proposals currently flagged in org queue.
               </div>

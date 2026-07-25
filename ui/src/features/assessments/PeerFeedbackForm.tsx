@@ -1,7 +1,10 @@
 import { FC, useState, FormEvent } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { MessageSquare, Star, Send, ArrowLeft, Loader2 } from "lucide-react";
 import { useAppStore } from "../../stores/useAppStore";
+import { LoadingSkeleton } from "../../components/LoadingSkeleton";
 import { MasteryLevel } from "../../types";
+import { presentationService } from "../../services/api/presentationService";
 
 interface PeerFeedbackFormProps {
   presentationId: string;
@@ -10,7 +13,13 @@ interface PeerFeedbackFormProps {
 export const PeerFeedbackForm: FC<PeerFeedbackFormProps> = ({ presentationId }) => {
   const { presentations, currentUser, submitPeerFeedback, navigate, addToast } = useAppStore();
 
-  const pres = presentations.find((p) => p.id === presentationId) || presentations[0];
+  const cachedPresentation = presentations.find((p) => p.id === presentationId);
+  const { data: pres, isLoading } = useQuery({
+    queryKey: ["presentation", presentationId],
+    queryFn: () => presentationService.getPresentationById(presentationId),
+    initialData: cachedPresentation,
+    staleTime: 30_000,
+  });
 
   const [masteryRating, setMasteryRating] = useState<MasteryLevel>("proficient");
   const [clearAspects, setClearAspects] = useState("");
@@ -52,6 +61,23 @@ export const PeerFeedbackForm: FC<PeerFeedbackFormProps> = ({ presentationId }) 
     { id: "developing", label: "Developing", desc: "Good foundation but missed deeper edge-case coverage." },
     { id: "needs_work", label: "Needs Work", desc: "Major technical gaps or unclear scope boundaries." },
   ];
+
+  if (!pres) {
+    if (isLoading) {
+      return (
+        <div className="max-w-2xl mx-auto space-y-4 pb-12">
+          <LoadingSkeleton count={1} />
+          <LoadingSkeleton type="row" count={4} />
+        </div>
+      );
+    }
+
+    return (
+      <div className="p-8 text-center text-xs text-[var(--text-secondary)]">
+        Presentation details not found.
+      </div>
+    );
+  }
 
   return (
     <div className="max-w-2xl mx-auto space-y-4 pb-12">

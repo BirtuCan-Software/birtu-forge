@@ -1,8 +1,11 @@
 import { FC } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Video, Clock, Users, Play, CheckCircle2, GraduationCap, MessageSquare, ExternalLink, ArrowLeft } from "lucide-react";
 import { useAppStore } from "../../stores/useAppStore";
+import { LoadingSkeleton } from "../../components/LoadingSkeleton";
 import { StatusBadge } from "../../components/Badge";
 import { formatDate, formatDateTime } from "../../utils/format";
+import { presentationService } from "../../services/api/presentationService";
 
 interface PresentationDetailProps {
   presentationId: string;
@@ -18,10 +21,30 @@ export const PresentationDetail: FC<PresentationDetailProps> = ({ presentationId
     endPresentation,
   } = useAppStore();
 
-  const pres = presentations.find((p) => p.id === presentationId) || presentations[0];
+  const cachedPresentation = presentations.find((p) => p.id === presentationId);
+  const { data: pres, isLoading } = useQuery({
+    queryKey: ["presentation", presentationId],
+    queryFn: () => presentationService.getPresentationById(presentationId),
+    initialData: cachedPresentation,
+    staleTime: 30_000,
+  });
   const quiz = pres ? quizzes.find((q) => q.presentationId === pres.id) : undefined;
 
   if (!pres) {
+    if (isLoading) {
+      return (
+        <div className="space-y-6 max-w-5xl mx-auto">
+          <LoadingSkeleton count={1} />
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <div className="lg:col-span-2">
+              <LoadingSkeleton count={2} />
+            </div>
+            <LoadingSkeleton count={1} />
+          </div>
+        </div>
+      );
+    }
+
     return (
       <div className="p-8 text-center text-xs text-[var(--text-secondary)]">
         Presentation details not found.

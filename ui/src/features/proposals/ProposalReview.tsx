@@ -1,8 +1,10 @@
 import { FC, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { ShieldCheck, CheckCircle2, AlertTriangle, XCircle, ArrowLeft } from "lucide-react";
 import { useAppStore } from "../../stores/useAppStore";
-import { Proposal } from "../../types";
+import { LoadingSkeleton } from "../../components/LoadingSkeleton";
 import { formatDate } from "../../utils/format";
+import { proposalService } from "../../services/api/proposalService";
 
 interface ProposalReviewProps {
   proposalId: string;
@@ -11,15 +13,13 @@ interface ProposalReviewProps {
 export const ProposalReview: FC<ProposalReviewProps> = ({ proposalId }) => {
   const { proposals, reviewProposal, navigate, addToast } = useAppStore();
 
-  const proposal = proposals.find((p) => p.id === proposalId) || proposals[0];
-
-  if (!proposal) {
-    return (
-      <div className="p-8 text-center text-xs text-[var(--text-secondary)]">
-        Proposal not found.
-      </div>
-    );
-  }
+  const cachedProposal = proposals.find((p) => p.id === proposalId);
+  const { data: proposal, isLoading } = useQuery({
+    queryKey: ["proposal", proposalId],
+    queryFn: () => proposalService.getProposalById(proposalId),
+    initialData: cachedProposal,
+    staleTime: 30_000,
+  });
 
   const [checklist, setChecklist] = useState({
     categoryValid: true,
@@ -31,6 +31,28 @@ export const ProposalReview: FC<ProposalReviewProps> = ({ proposalId }) => {
 
   const [feedback, setFeedback] = useState("");
   const [activeDecision, setActiveDecision] = useState<"approved" | "changes_requested" | "rejected" | null>(null);
+
+  if (!proposal) {
+    if (isLoading) {
+      return (
+        <div className="space-y-6 max-w-6xl mx-auto">
+          <LoadingSkeleton count={1} />
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <div className="lg:col-span-2">
+              <LoadingSkeleton count={3} />
+            </div>
+            <LoadingSkeleton count={1} />
+          </div>
+        </div>
+      );
+    }
+
+    return (
+      <div className="p-8 text-center text-xs text-[var(--text-secondary)]">
+        Proposal not found.
+      </div>
+    );
+  }
 
   const toggleCheck = (key: keyof typeof checklist) => {
     setChecklist((prev) => ({ ...prev, [key]: !prev[key] }));

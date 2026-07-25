@@ -1,26 +1,29 @@
-import { delay } from "./client";
-import { db } from "../../lib/db";
+import { apiClient } from "./client";
 import { NotificationItem } from "../../types";
 
 export const notificationService = {
   async getNotifications(): Promise<NotificationItem[]> {
-    await delay();
-    return db.getNotifications();
+    const response = await apiClient.get<NotificationItem[]>("/notifications");
+    return response.data;
   },
 
-  async markNotificationRead(id: string): Promise<NotificationItem[]> {
-    await delay();
-    const list = db.getNotifications();
-    const updated = list.map((n) => (n.id === id ? { ...n, read: true } : n));
-    db.saveNotifications(updated);
-    return updated;
+  async markNotificationRead(id: string): Promise<{ message: string }> {
+    const response = await apiClient.post<{ message: string }>(`/notifications/${id}/read`);
+    return response.data;
   },
 
-  async markAllNotificationsRead(): Promise<NotificationItem[]> {
-    await delay();
-    const list = db.getNotifications();
-    const updated = list.map((n) => ({ ...n, read: true }));
-    db.saveNotifications(updated);
-    return updated;
+  async markAllNotificationsRead(): Promise<{ message: string }> {
+    const response = await apiClient.post<{ message: string }>("/notifications/read-all");
+    return response.data;
+  },
+
+  async deleteNotification(id: string): Promise<{ message: string }> {
+    const response = await apiClient.delete<{ message: string }>(`/notifications/${id}`);
+    return response.data;
+  },
+
+  async deleteAllNotifications(): Promise<{ message: string }> {
+    const response = await apiClient.delete<{ message: string }>("/notifications");
+    return response.data;
   },
 };

@@ -8,7 +8,6 @@ import {
   MOCK_QUIZZES,
   MOCK_SUBMISSIONS,
   MOCK_FEEDBACKS,
-  MOCK_COMPETENCY_RECORDS,
   MOCK_AUDIT_LOGS,
   MOCK_NOTIFICATIONS,
 } from "../data/mock";
@@ -92,12 +91,12 @@ export const db = {
 
   getCompetencyRecords: (): Record<string, CompetencyRecord> => {
     const saved = localStorage.getItem("birtucan_competency");
-    let records: Record<string, CompetencyRecord> = MOCK_COMPETENCY_RECORDS;
+    let records: Record<string, CompetencyRecord> = {};
     if (saved) {
       try {
         records = JSON.parse(saved);
       } catch (e) {
-        records = MOCK_COMPETENCY_RECORDS;
+        records = {};
       }
     }
     // Normalize every record so it contains all 16 categories

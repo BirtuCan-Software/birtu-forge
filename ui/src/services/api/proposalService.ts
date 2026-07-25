@@ -1,192 +1,183 @@
-import { delay, createApiResponse, ApiResponse, PaginatedResponse } from "./client";
-import { db } from "../../lib/db";
-import { Proposal, Deliverable, DeliverableStatus } from "../../types";
+import { apiClient, PaginatedResponse } from "./client";
+import { Proposal, Deliverable, ResourceItem } from "../../types";
 
 export interface ProposalFilterParams {
   page?: number;
   limit?: number;
   status?: string;
   category?: string;
+  difficulty?: string;
   searchQuery?: string;
   ownerId?: string;
 }
 
 export const proposalService = {
+  // 1. Fetch Paginated Proposals
   async getProposals(params: ProposalFilterParams = {}): Promise<PaginatedResponse<Proposal>> {
-    await delay();
-    let proposals = db.getProposals();
-
-    if (params.category && params.category !== "all") {
-      proposals = proposals.filter((p) => p.category === params.category);
-    }
-
-    if (params.status && params.status !== "all") {
-      proposals = proposals.filter((p) => p.status === params.status);
-    }
-
-    if (params.ownerId && params.ownerId !== "all") {
-      proposals = proposals.filter((p) => p.owner.id === params.ownerId);
-    }
-
-    if (params.searchQuery && params.searchQuery.trim()) {
-      const q = params.searchQuery.toLowerCase();
-      proposals = proposals.filter(
-        (p) =>
-          p.title.toLowerCase().includes(q) ||
-          p.id.toLowerCase().includes(q) ||
-          p.tags.some((t) => t.toLowerCase().includes(q)) ||
-          p.owner.name.toLowerCase().includes(q)
-      );
-    }
-
-    const page = params.page || 1;
-    const limit = params.limit || 10;
-    const total = proposals.length;
-    const totalPages = Math.ceil(total / limit) || 1;
-    const data = proposals.slice((page - 1) * limit, page * limit);
-
-    return { data, total, page, limit, totalPages };
-  },
-
-  async getProposalById(id: string): Promise<Proposal | null> {
-    await delay();
-    const proposals = db.getProposals();
-    return proposals.find((p) => p.id === id) || null;
-  },
-
-  async createProposal(proposalData: Partial<Proposal>): Promise<Proposal> {
-    await delay();
-    const proposals = db.getProposals();
-    const newId = `PROP-${new Date().getFullYear()}-${String(proposals.length + 10).padStart(4, "0")}`;
-    const newProposal: Proposal = {
-      id: newId,
-      title: proposalData.title || "Untitled Research Proposal",
-      owner: proposalData.owner!,
-      category: proposalData.category || "Engineering",
-      difficulty: proposalData.difficulty || "intermediate",
-      tags: proposalData.tags || [],
-      status: "draft",
-      problemStatement: proposalData.problemStatement || "",
-      expectedOutcomes: proposalData.expectedOutcomes || [],
-      scope: proposalData.scope || "",
-      outOfScope: proposalData.outOfScope || "",
-      timeEstimate: proposalData.timeEstimate || "20 hours",
-      targetCompletionDate: proposalData.targetCompletionDate || new Date().toISOString().split("T")[0],
-      presentationDurationMinutes: proposalData.presentationDurationMinutes || 30,
-      resources: proposalData.resources || [],
-      deliverables: proposalData.deliverables || [],
-      extension: {
-        used: 0,
-        maxAllowed: 1,
-        status: "none",
-        originalDeadline: proposalData.targetCompletionDate || new Date().toISOString().split("T")[0],
-        currentDeadline: proposalData.targetCompletionDate || new Date().toISOString().split("T")[0],
+    const response = await apiClient.get<PaginatedResponse<Proposal>>("/proposals", {
+      params: {
+        page: params.page || 1,
+        limit: params.limit || 10,
+        status: params.status || "all",
+        category: params.category || "all",
+        difficulty: params.difficulty || "all",
+        searchQuery: params.searchQuery || "",
+        ownerId: params.ownerId || "all",
       },
-      progressPercent: 0,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    };
-
-    const updatedList = [newProposal, ...proposals];
-    db.saveProposals(updatedList);
-    return newProposal;
-  },
-
-  async updateProposal(id: string, updates: Partial<Proposal>): Promise<Proposal> {
-    await delay();
-    const proposals = db.getProposals();
-    const index = proposals.findIndex((p) => p.id === id);
-    if (index === -1) throw new Error("Proposal not found");
-
-    const updated = {
-      ...proposals[index],
-      ...updates,
-      updatedAt: new Date().toISOString(),
-    };
-    proposals[index] = updated;
-    db.saveProposals(proposals);
-    return updated;
-  },
-
-  async submitProposal(id: string): Promise<Proposal> {
-    return this.updateProposal(id, {
-      status: "pending_review",
-      submittedAt: new Date().toISOString(),
     });
+    return response.data;
   },
 
+  // 2. Fetch Single Proposal by ID
+  async getProposalById(id: string): Promise<Proposal> {
+    const response = await apiClient.get<Proposal>(`/proposals/${id}`);
+    return response.data;
+  },
+
+  // 3. Create Proposal
+  async createProposal(data: Partial<Proposal>): Promise<Proposal> {
+    const payload = {
+      title: data.title,
+      category: data.category,
+      difficulty: data.difficulty,
+      tags: data.tags,
+      problemStatement: data.problemStatement,
+      expectedOutcomes: data.expectedOutcomes,
+      scope: data.scope,
+      outOfScope: data.outOfScope,
+      timeEstimate: data.timeEstimate,
+      targetCompletionDate: data.targetCompletionDate,
+      presentationDurationMinutes: data.presentationDurationMinutes,
+      reviewerId: data.reviewer?.id,
+      status: data.status || "draft",
+    };
+
+    const response = await apiClient.post<Proposal>("/proposals", payload);
+    return response.data;
+  },
+
+  // 4. Update Proposal
+  async updateProposal(id: string, updates: Partial<Proposal>): Promise<Proposal> {
+    const response = await apiClient.put<Proposal>(`/proposals/${id}`, updates);
+    return response.data;
+  },
+
+  // 5. Submit Proposal for Review
+  async submitProposal(id: string): Promise<Proposal> {
+    const response = await apiClient.post<Proposal>(`/proposals/${id}/submit`);
+    return response.data;
+  },
+
+  // 6. Review Proposal Decision (Approve / Request Changes / Reject)
   async reviewProposal(
     id: string,
     decision: "approved" | "changes_requested" | "rejected",
     feedback: string
   ): Promise<Proposal> {
-    const proposals = db.getProposals();
-    const target = proposals.find((p) => p.id === id);
-    if (!target) throw new Error("Proposal not found");
-
-    const statusMap = {
-      approved: "approved" as const,
-      changes_requested: "changes_requested" as const,
-      rejected: "rejected" as const,
-    };
-
-    const newHistoryItem = {
-      id: `rev_${Date.now()}`,
-      version: (target.reviewHistory?.length || 0) + 1,
-      reviewer: target.reviewer || target.owner,
+    const response = await apiClient.post<Proposal>(`/proposals/${id}/review`, {
       decision,
       feedback,
-      reviewedAt: new Date().toISOString(),
-    };
-
-    return this.updateProposal(id, {
-      status: statusMap[decision],
-      reviewFeedback: feedback,
-      reviewHistory: [newHistoryItem, ...(target.reviewHistory || [])],
     });
+    return response.data;
   },
 
-  async submitDeliverableArtifact(
-    deliverableId: string,
-    fileUrl: string,
-    notes: string
-  ): Promise<Deliverable> {
-    await delay();
-    const proposals = db.getProposals();
-    let updatedDeliverable: Deliverable | null = null;
+  // 7. Start Active Research Session
+  async startResearch(id: string): Promise<Proposal> {
+    const response = await apiClient.post<Proposal>(`/proposals/${id}/start-research`);
+    return response.data;
+  },
 
-    const updatedProposals = proposals.map((prop) => {
-      const dIndex = prop.deliverables.findIndex((d) => d.id === deliverableId);
-      if (dIndex === -1) return prop;
-
-      const targetD = prop.deliverables[dIndex];
-      const newVersionNum = `${(targetD.versions.length + 1).toFixed(1)}`;
-      const newArtifact = {
-        version: newVersionNum,
-        fileUrl,
-        submittedAt: new Date().toISOString(),
-        notes,
-      };
-
-      const newDeliverableList = [...prop.deliverables];
-      updatedDeliverable = {
-        ...targetD,
-        status: "submitted" as DeliverableStatus,
-        currentVersion: newArtifact,
-        versions: [newArtifact, ...targetD.versions],
-        updatedAt: new Date().toISOString(),
-      };
-      newDeliverableList[dIndex] = updatedDeliverable;
-
-      return {
-        ...prop,
-        deliverables: newDeliverableList,
-        updatedAt: new Date().toISOString(),
-      };
+  // 8. Request Deadline Extension
+  async requestExtension(id: string, requestedDate: string, reason: string): Promise<Proposal> {
+    const response = await apiClient.post<Proposal>(`/proposals/${id}/request-extension`, {
+      requestedDate,
+      reason,
     });
+    return response.data;
+  },
 
-    db.saveProposals(updatedProposals);
-    if (!updatedDeliverable) throw new Error("Deliverable not found");
-    return updatedDeliverable;
+  // 9. Admin Reset Extension Allowance
+  async adminResetExtension(id: string, newDeadline: string, note: string): Promise<Proposal> {
+    const response = await apiClient.post<Proposal>(`/proposals/${id}/admin-reset-extension`, {
+      newDeadline,
+      note,
+    });
+    return response.data;
+  },
+
+  // 10. Request Proposal Deletion
+  async requestDeletion(id: string, reason: string): Promise<Proposal> {
+    const response = await apiClient.post<Proposal>(`/proposals/${id}/request-deletion`, {
+      reason,
+    });
+    return response.data;
+  },
+
+  // 11. Admin Approve Proposal Deletion
+  async approveDeletion(id: string, reviewNotes?: string): Promise<{ message: string }> {
+    const response = await apiClient.post<{ message: string }>(`/proposals/${id}/approve-deletion`, {
+      reviewNotes,
+    });
+    return response.data;
+  },
+
+  // 12. Admin Reject Proposal Deletion
+  async rejectDeletion(id: string, reviewNotes?: string): Promise<Proposal> {
+    const response = await apiClient.post<Proposal>(`/proposals/${id}/reject-deletion`, {
+      reviewNotes,
+    });
+    return response.data;
+  },
+
+  // 13. Deliverables List & Milestone Actions
+  async getDeliverables(params: { page?: number; limit?: number; activeTab?: string } = {}): Promise<PaginatedResponse<Deliverable & { proposalTitle: string }>> {
+    const response = await apiClient.get<PaginatedResponse<Deliverable & { proposalTitle: string }>>("/deliverables", {
+      params: {
+        page: params.page || 1,
+        limit: params.limit || 5,
+        activeTab: params.activeTab || "all",
+      },
+    });
+    return response.data;
+  },
+
+  async addDeliverable(proposalId: string, data: Partial<Deliverable>): Promise<Deliverable> {
+    const response = await apiClient.post<Deliverable>(`/proposals/${proposalId}/deliverables`, data);
+    return response.data;
+  },
+
+  async updateDeliverable(proposalId: string, deliverableId: string, data: Partial<Deliverable>): Promise<Deliverable> {
+    const response = await apiClient.put<Deliverable>(`/proposals/${proposalId}/deliverables/${deliverableId}`, data);
+    return response.data;
+  },
+
+  async deleteDeliverable(proposalId: string, deliverableId: string): Promise<{ message: string }> {
+    const response = await apiClient.delete<{ message: string }>(`/proposals/${proposalId}/deliverables/${deliverableId}`);
+    return response.data;
+  },
+
+  // 14. Submit Version Artifact Payload
+  async submitDeliverableArtifact(deliverableId: string, fileUrl: string, notes: string): Promise<Deliverable> {
+    const response = await apiClient.post<Deliverable>(`/deliverables/${deliverableId}/artifacts`, {
+      fileUrl,
+      notes,
+    });
+    return response.data;
+  },
+
+  // 15. External Resource References
+  async addResource(proposalId: string, data: Partial<ResourceItem>): Promise<ResourceItem> {
+    const response = await apiClient.post<ResourceItem>(`/proposals/${proposalId}/resources`, data);
+    return response.data;
+  },
+
+  async updateResource(proposalId: string, resourceId: string, data: Partial<ResourceItem>): Promise<ResourceItem> {
+    const response = await apiClient.put<ResourceItem>(`/proposals/${proposalId}/resources/${resourceId}`, data);
+    return response.data;
+  },
+
+  async deleteResource(proposalId: string, resourceId: string): Promise<{ message: string }> {
+    const response = await apiClient.delete<{ message: string }>(`/proposals/${proposalId}/resources/${resourceId}`);
+    return response.data;
   },
 };

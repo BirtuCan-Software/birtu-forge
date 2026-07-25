@@ -315,6 +315,22 @@ export interface PersonalizationSettings {
   timeFormat: "12h" | "24h";
 }
 
+export interface CategoryHeatmapItem {
+  category: TechnicalCategory;
+  score: number;
+  trend: number;
+}
+
+export interface OrgMetrics {
+  activeResearchTopicsCount: number;
+  upcomingShowcaseSlotsCount: number;
+  overdueResearchCount: number;
+  skillCoverageIndex: number;
+  skillCoverageTargetTrend: number;
+  lastUpdated: string;
+  heatmap: CategoryHeatmapItem[];
+}
+
 export interface SearchResultItem {
   id: string;
   type: "proposal" | "library" | "quiz" | "user" | "presentation";

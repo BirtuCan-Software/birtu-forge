@@ -22,7 +22,15 @@ import {
   MasteryLevel,
   PersonalizationSettings,
 } from "../types";
-import { SAMPLE_USERS, DEFAULT_CURRENT_USER, TECHNICAL_CATEGORIES } from "../constants";
+import { authService } from "../services/api/authService";
+import { proposalService } from "../services/api/proposalService";
+import { presentationService } from "../services/api/presentationService";
+import { quizService } from "../services/api/quizService";
+import { feedbackService } from "../services/api/feedbackService";
+import { competencyService } from "../services/api/competencyService";
+import { userService } from "../services/api/userService";
+import { notificationService } from "../services/api/notificationService";
+import { apiClient } from "../services/api/client";
 
 export interface ToastMessage {
   id: string;
@@ -32,9 +40,12 @@ export interface ToastMessage {
 
 interface AppStoreContextType {
   currentUser: UserSummary | null;
-  updateCurrentUser: (updates: Partial<UserSummary>) => void;
+  token: string | null;
+  isAuthLoading: boolean;
+  login: (email: string, password: string) => Promise<UserSummary>;
+  updateCurrentUser: (updates: Partial<UserSummary>) => Promise<void>;
   personalization: PersonalizationSettings;
-  updatePersonalization: (updates: Partial<PersonalizationSettings>) => void;
+  updatePersonalization: (updates: Partial<PersonalizationSettings>) => Promise<void>;
   activeRole: UserRole;
   setActiveRole: (role: UserRole) => void;
   activeRoute: string;
@@ -43,6 +54,7 @@ interface AppStoreContextType {
   navigate: (route: string, params?: Record<string, string>) => void;
   
   // Data State
+  isRouteDataLoading: boolean;
   proposals: Proposal[];
   presentations: Presentation[];
   quizzes: Quiz[];
@@ -60,49 +72,49 @@ interface AppStoreContextType {
   removeToast: (id: string) => void;
   toggleBookmark: (id: string) => void;
   isBookmarked: (id: string) => boolean;
-  markNotificationRead: (id: string) => void;
-  markAllNotificationsRead: () => void;
-  deleteNotification: (id: string) => void;
-  deleteAllNotifications: () => void;
+  markNotificationRead: (id: string) => Promise<void>;
+  markAllNotificationsRead: () => Promise<void>;
+  deleteNotification: (id: string) => Promise<void>;
+  deleteAllNotifications: () => Promise<void>;
 
   // User Actions
-  createUser: (userData: Omit<UserSummary, "id">) => void;
-  updateUser: (id: string, updates: Partial<UserSummary>) => void;
-  deleteUser: (id: string) => void;
+  createUser: (userData: Omit<UserSummary, "id">) => Promise<void>;
+  updateUser: (id: string, updates: Partial<UserSummary>) => Promise<void>;
+  deleteUser: (id: string) => Promise<void>;
 
   // Proposal Actions
   createProposal: (proposalData: Partial<Proposal>) => Proposal;
-  updateProposal: (id: string, updates: Partial<Proposal>) => void;
-  submitProposal: (id: string) => void;
+  updateProposal: (id: string, updates: Partial<Proposal>) => Promise<void>;
+  submitProposal: (id: string) => Promise<void>;
   reviewProposal: (
     id: string,
     decision: "approved" | "changes_requested" | "rejected",
     feedback: string
-  ) => void;
-  startResearch: (id: string) => void;
+  ) => Promise<void>;
+  startResearch: (id: string) => Promise<void>;
 
   // Deliverable Actions
-  addDeliverable: (proposalId: string, deliverableData: Partial<Deliverable>) => void;
+  addDeliverable: (proposalId: string, deliverableData: Partial<Deliverable>) => Promise<void>;
   submitDeliverableArtifact: (
     deliverableId: string,
     artifactUrl: string,
     notes: string
-  ) => void;
+  ) => Promise<void>;
   requestExtension: (
     proposalId: string,
     requestedDate: string,
     reason: string
-  ) => void;
-  adminResetExtension: (proposalId: string, newDeadline: string, note: string) => void;
+  ) => Promise<void>;
+  adminResetExtension: (proposalId: string, newDeadline: string, note: string) => Promise<void>;
 
   // Deletion Request Actions
-  requestDeleteProposal: (proposalId: string, reason: string) => void;
-  approveDeleteProposal: (proposalId: string, reviewNotes?: string) => void;
-  rejectDeleteProposal: (proposalId: string, reviewNotes?: string) => void;
+  requestDeleteProposal: (proposalId: string, reason: string) => Promise<void>;
+  approveDeleteProposal: (proposalId: string, reviewNotes?: string) => Promise<void>;
+  rejectDeleteProposal: (proposalId: string, reviewNotes?: string) => Promise<void>;
 
   // Item management actions
-  updateDeliverable: (proposalId: string, deliverableId: string, data: Partial<Deliverable>) => void;
-  deleteDeliverable: (proposalId: string, deliverableId: string) => void;
+  updateDeliverable: (proposalId: string, deliverableId: string, data: Partial<Deliverable>) => Promise<void>;
+  deleteDeliverable: (proposalId: string, deliverableId: string) => Promise<void>;
   updateQuizQuestion: (quizId: string, questionId: string, data: Partial<QuizQuestion>) => void;
   deleteQuizQuestion: (quizId: string, questionId: string) => void;
   updatePeerFeedback: (feedbackId: string, data: Partial<PeerFeedback>) => void;
@@ -110,20 +122,20 @@ interface AppStoreContextType {
 
   // Presentation Actions
   schedulePresentation: (presentationData: Partial<Presentation>) => Presentation;
-  updateAgenda: (presentationId: string, agendaItems: Presentation["agenda"]) => void;
-  setPresentationLive: (presentationId: string) => void;
-  endPresentation: (presentationId: string, recordingUrl?: string) => void;
+  updateAgenda: (presentationId: string, agendaItems: Presentation["agenda"]) => Promise<void>;
+  setPresentationLive: (presentationId: string) => Promise<void>;
+  endPresentation: (presentationId: string, recordingUrl?: string) => Promise<void>;
 
   // Quiz Actions
   createQuiz: (quizData: Partial<Quiz>) => Quiz;
-  publishQuiz: (quizId: string) => void;
-  deleteQuiz: (quizId: string) => void;
-  updateQuiz: (quizId: string, quizData: Partial<Quiz>) => void;
+  publishQuiz: (quizId: string) => Promise<void>;
+  deleteQuiz: (quizId: string) => Promise<void>;
+  updateQuiz: (quizId: string, quizData: Partial<Quiz>) => Promise<void>;
   addQuizQuestion: (quizId: string, question: QuizQuestion) => void;
   submitQuiz: (quizId: string, answers: Record<string, string>) => QuizSubmission;
 
   // Peer Feedback Actions
-  submitPeerFeedback: (feedbackData: Omit<PeerFeedback, "id" | "createdAt">) => void;
+  submitPeerFeedback: (feedbackData: Omit<PeerFeedback, "id" | "createdAt">) => Promise<void>;
 
   // Global Search & Palette
   isCommandPaletteOpen: boolean;
@@ -145,7 +157,7 @@ interface AppStoreContextType {
   triggerPulseNewProposalButton: () => void;
 
   isAuthenticated: boolean;
-  logout: () => void;
+  logout: () => Promise<void>;
 }
 
 // Initial seed data extracted to /src/data/mock
@@ -166,6 +178,39 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
     }
     return null;
   });
+  const [token, setToken] = useState<string | null>(() => localStorage.getItem("birtucan_token"));
+  const [isAuthLoading, setIsAuthLoading] = useState<boolean>(true);
+
+  // Restore authenticated session from backend on app startup
+  useEffect(() => {
+    const initAuth = async () => {
+      const storedToken = localStorage.getItem("birtucan_token");
+      if (storedToken) {
+        try {
+          const res = await queryClient.fetchQuery({
+            queryKey: ["auth", "me"],
+            queryFn: () => authService.me(),
+            staleTime: 5 * 60_000,
+          });
+          setCurrentUser(res.user);
+          if (res.personalization) {
+            setPersonalization((prev) => ({ ...prev, ...res.personalization }));
+          }
+          localStorage.setItem("birtucan_user", JSON.stringify(res.user));
+        } catch (err) {
+          localStorage.removeItem("birtucan_token");
+          localStorage.removeItem("birtucan_user");
+          setToken(null);
+          setCurrentUser(null);
+        }
+      }
+      setIsAuthLoading(false);
+    };
+
+    initAuth();
+  }, [queryClient]);
+
+  const isAuthenticated = !!currentUser && !!token;
 
   const [personalization, setPersonalization] = useState<PersonalizationSettings>(() => {
     const saved = localStorage.getItem("birtucan_personalization");
@@ -184,12 +229,21 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
     };
   });
 
-  const updateCurrentUser = useCallback((updates: Partial<UserSummary>) => {
-    setCurrentUser((prev) => (prev ? { ...prev, ...updates } : (updates as UserSummary)));
+  const updateCurrentUser = useCallback(async (updates: Partial<UserSummary>) => {
+    try {
+      const res = await authService.updateProfile(updates);
+      setCurrentUser(res.user);
+      localStorage.setItem("birtucan_user", JSON.stringify(res.user));
+    } catch (e) {
+      setCurrentUser((prev) => (prev ? { ...prev, ...updates } : null));
+    }
   }, []);
 
-  const updatePersonalization = useCallback((updates: Partial<PersonalizationSettings>) => {
+  const updatePersonalization = useCallback(async (updates: Partial<PersonalizationSettings>) => {
     setPersonalization((prev) => ({ ...prev, ...updates }));
+    try {
+      await apiClient.put("/personalization", updates);
+    } catch (e) {}
   }, []);
 
   useEffect(() => {
@@ -321,6 +375,7 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
   const [notifications, setNotifications] = useState<NotificationItem[]>(() => db.getNotifications());
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [users, setUsers] = useState<UserSummary[]>(() => db.getUsers());
+  const [isRouteDataLoading, setIsRouteDataLoading] = useState(false);
   const [bookmarkedIds, setBookmarkedIds] = useState<string[]>(() => {
     const saved = localStorage.getItem("birtucan_bookmarks");
     if (saved) {
@@ -330,57 +385,147 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
         // ignore
       }
     }
-    return ["del_1_1", "del_2_1"];
+    return [];
   });
+
+  // Only hydrate shared data on screens that combine several collections.
+  // Paginated lists and detail screens fetch their own smaller payloads.
+  useEffect(() => {
+    if (!currentUser || !token) {
+      setIsRouteDataLoading(false);
+      return;
+    }
+
+    let isCurrent = true;
+
+    const dashboard = activeRoute === "/" || activeRoute === "/dashboard";
+    const stats =
+      activeRoute === "/stats" ||
+      activeRoute.startsWith("/stats/") ||
+      activeRoute.startsWith("/users/");
+    const competency = activeRoute.startsWith("/competency");
+    const proposalDetail =
+      activeRoute.startsWith("/proposals/") &&
+      activeRoute !== "/proposals/new" &&
+      !activeRoute.endsWith("/edit") &&
+      !activeRoute.endsWith("/review");
+    const cached = <T,>(key: string[], queryFn: () => Promise<T>) =>
+      queryClient.fetchQuery({ queryKey: ["store", ...key], queryFn, staleTime: 5 * 60_000 });
+    const pending: Promise<unknown>[] = [];
+
+    if (dashboard || stats || competency || activeRoute === "/bookmarks" || activeRoute === "/presentations/new") {
+      pending.push(
+        cached(["proposals"], () => proposalService.getProposals({ limit: 100 }))
+          .then((res) => setProposals(res.data))
+          .catch(() => {})
+      );
+    }
+    if (dashboard || stats) {
+      pending.push(
+        cached(["presentations"], () => presentationService.getPresentations({ limit: 100 }))
+          .then((res) => setPresentations(res.data))
+          .catch(() => {})
+      );
+    }
+    if (stats || competency || proposalDetail) {
+      pending.push(cached(["quizzes"], () => quizService.getQuizzes()).then(setQuizzes).catch(() => {}));
+    }
+    if (stats || proposalDetail) {
+      const proposalId = proposalDetail ? activeRoute.split("/")[2] : undefined;
+      pending.push(
+        cached(["peer-feedbacks", proposalId || "all"], () => feedbackService.getPeerFeedbacks({ proposalId }))
+          .then(setPeerFeedbacks)
+          .catch(() => {})
+      );
+    }
+    if (dashboard || stats || competency) {
+      pending.push(
+        cached(["competency", currentUser.id], () => competencyService.getPersonalCompetency(currentUser.id))
+          .then((record) => setCompetencyRecords((prev) => ({ ...prev, [currentUser.id]: record })))
+          .catch(() => {})
+      );
+    }
+    if (activeRoute === "/proposals/new" || activeRoute.endsWith("/edit")) {
+      pending.push(
+        cached(["users"], () => userService.getUsers({ limit: 100 }))
+          .then((res) => setUsers(res.data))
+          .catch(() => {})
+      );
+    }
+
+    if (pending.length === 0) {
+      setIsRouteDataLoading(false);
+      return;
+    }
+
+    setIsRouteDataLoading(true);
+    Promise.allSettled(pending).then(() => {
+      if (isCurrent) setIsRouteDataLoading(false);
+    });
+
+    return () => {
+      isCurrent = false;
+    };
+  }, [activeRoute, currentUser?.id, token, queryClient]);
+
+  useEffect(() => {
+    const validIds = new Set(proposals.flatMap((p) => [p.id, ...(p.deliverables || []).map((d) => d.id)]));
+    setBookmarkedIds((prev) => {
+      const next = prev.filter((id) => validIds.has(id));
+      if (next.length === prev.length) return prev;
+      localStorage.setItem("birtucan_bookmarks", JSON.stringify(next));
+      return next;
+    });
+  }, [proposals]);
 
   useEffect(() => {
     db.saveUsers(users);
-    queryClient.invalidateQueries();
-  }, [users, queryClient]);
+  }, [users]);
 
   useEffect(() => {
     db.saveProposals(proposals);
-    queryClient.invalidateQueries();
-  }, [proposals, queryClient]);
+  }, [proposals]);
 
   useEffect(() => {
     db.savePresentations(presentations);
-    queryClient.invalidateQueries();
-  }, [presentations, queryClient]);
+  }, [presentations]);
 
   useEffect(() => {
     db.saveQuizzes(quizzes);
-    queryClient.invalidateQueries();
-  }, [quizzes, queryClient]);
+  }, [quizzes]);
 
   useEffect(() => {
     db.saveQuizSubmissions(quizSubmissions);
-    queryClient.invalidateQueries();
-  }, [quizSubmissions, queryClient]);
+  }, [quizSubmissions]);
 
   useEffect(() => {
     db.savePeerFeedbacks(peerFeedbacks);
-    queryClient.invalidateQueries();
-  }, [peerFeedbacks, queryClient]);
+  }, [peerFeedbacks]);
 
   useEffect(() => {
     db.saveCompetencyRecords(competencyRecords);
-    queryClient.invalidateQueries();
-  }, [competencyRecords, queryClient]);
+  }, [competencyRecords]);
 
   useEffect(() => {
     db.saveAuditLogs(auditLogs);
-    queryClient.invalidateQueries();
-  }, [auditLogs, queryClient]);
+  }, [auditLogs]);
 
   useEffect(() => {
     db.saveNotifications(notifications);
-    queryClient.invalidateQueries();
-  }, [notifications, queryClient]);
+  }, [notifications]);
 
   const [isCommandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [isNotificationDrawerOpen, setNotificationDrawerOpen] = useState(false);
   const [isCreateQuizOpen, setCreateQuizOpen] = useState(false);
+
+  useEffect(() => {
+    if (!isNotificationDrawerOpen || !isAuthenticated) return;
+    queryClient.fetchQuery({
+      queryKey: ["notifications"],
+      queryFn: () => notificationService.getNotifications(),
+      staleTime: 60_000,
+    }).then(setNotifications).catch(() => {});
+  }, [isAuthenticated, isNotificationDrawerOpen, queryClient]);
 
   // Proposal Tour State
   const [isProposalTourOpen, setProposalTourOpen] = useState(false);
@@ -407,11 +552,31 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
     setProposalTourOpen(true);
   }, []);
 
-  const logout = useCallback(() => {
-    setCurrentUser(null);
-    localStorage.removeItem("birtucan_user");
-    setActiveRoute("/login");
-  }, []);
+  const login = async (email: string, password: string): Promise<UserSummary> => {
+    const res = await authService.login(email, password);
+    setToken(res.access_token);
+    setCurrentUser(res.user);
+    localStorage.setItem("birtucan_token", res.access_token);
+    localStorage.setItem("birtucan_user", JSON.stringify(res.user));
+    setActiveRole(res.user.role);
+    return res.user;
+  };
+
+  const logout = async () => {
+    try {
+      if (token) {
+        await authService.logout();
+      }
+    } catch (e) {
+      // Ignore network failures on logout
+    } finally {
+      setToken(null);
+      setCurrentUser(null);
+      localStorage.removeItem("birtucan_token");
+      localStorage.removeItem("birtucan_user");
+      setActiveRoute("/login");
+    }
+  };
 
   // Navigation
   const navigate = useCallback((route: string, params: Record<string, string> = {}) => {
@@ -453,109 +618,82 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
     return bookmarkedIds.includes(id);
   }, [bookmarkedIds]);
 
-  const markNotificationRead = useCallback((id: string) => {
-    setNotifications((prev) =>
-      prev.map((n) => (n.id === id ? { ...n, read: true } : n))
-    );
+  const markNotificationRead = useCallback(async (id: string) => {
+    setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)));
+    try {
+      await notificationService.markNotificationRead(id);
+    } catch (e) {}
   }, []);
 
-  const markAllNotificationsRead = useCallback(() => {
+  const markAllNotificationsRead = useCallback(async () => {
     setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+    try {
+      await notificationService.markAllNotificationsRead();
+    } catch (e) {}
   }, []);
 
-  const deleteNotification = useCallback((id: string) => {
+  const deleteNotification = useCallback(async (id: string) => {
     setNotifications((prev) => prev.filter((n) => n.id !== id));
+    try {
+      await notificationService.deleteNotification(id);
+    } catch (e) {}
   }, []);
 
-  const deleteAllNotifications = useCallback(() => {
+  const deleteAllNotifications = useCallback(async () => {
     setNotifications([]);
+    try {
+      await notificationService.deleteAllNotifications();
+    } catch (e) {}
   }, []);
 
   // User Actions
-  const createUser = useCallback((userData: Omit<UserSummary, "id">) => {
-    const newId = `USER-${Date.now()}`;
-    const newUser: UserSummary = {
-      ...userData,
-      id: newId,
-    };
-    setUsers((prev) => [...prev, newUser]);
-    addToast("success", `User account for ${newUser.name} created successfully.`);
-
-    if (currentUser) {
-      const log: AuditLog = {
-        id: `audit_${Date.now()}`,
-        timestamp: new Date().toISOString(),
-        actor: currentUser,
-        action: "USER_CREATED" as any,
-        entityType: "User",
-        entityId: newId,
-        entityName: newUser.name,
-        summary: `Created user account ${newUser.name} (${newUser.email})`,
-      };
-      setAuditLogs((prev) => [log, ...prev]);
+  const createUser = useCallback(async (userData: Omit<UserSummary, "id">) => {
+    try {
+      const created = await userService.createUser(userData);
+      setUsers((prev) => [created, ...prev]);
+      queryClient.invalidateQueries({ queryKey: ["users"] });
+      addToast("success", `User account for ${created.name} created successfully.`);
+    } catch (err: any) {
+      addToast("error", err.response?.data?.message || "Failed to create user account.");
     }
-  }, [currentUser, addToast]);
+  }, [queryClient, addToast]);
 
-  const updateUser = useCallback((id: string, updates: Partial<UserSummary>) => {
-    setUsers((prev) =>
-      prev.map((u) => (u.id === id ? { ...u, ...updates } : u))
-    );
-    // If updating current user, update state too
-    if (currentUser && id === currentUser.id) {
-      setCurrentUser((prev) => (prev ? { ...prev, ...updates } : null));
+  const updateUser = useCallback(async (id: string, updates: Partial<UserSummary>) => {
+    try {
+      const updated = await userService.updateUser(id, updates);
+      setUsers((prev) => prev.map((u) => (u.id === id ? updated : u)));
+      if (currentUser && id === currentUser.id) {
+        setCurrentUser(updated);
+      }
+      queryClient.invalidateQueries({ queryKey: ["users"] });
+      addToast("success", "User account updated successfully.");
+    } catch (err: any) {
+      addToast("error", err.response?.data?.message || "Failed to update user account.");
     }
-    addToast("success", `User account updated successfully.`);
+  }, [currentUser, queryClient, addToast]);
 
-    if (currentUser) {
-      const log: AuditLog = {
-        id: `audit_${Date.now()}`,
-        timestamp: new Date().toISOString(),
-        actor: currentUser,
-        action: "USER_UPDATED" as any,
-        entityType: "User",
-        entityId: id,
-        entityName: updates.name || "User",
-        summary: `Updated user account ID ${id}`,
-      };
-      setAuditLogs((prev) => [log, ...prev]);
-    }
-  }, [currentUser, addToast]);
-
-  const deleteUser = useCallback((id: string) => {
-    const targetUser = users.find((u) => u.id === id);
-    if (!targetUser) return;
-
+  const deleteUser = useCallback(async (id: string) => {
     if (currentUser && id === currentUser.id) {
       addToast("error", "You cannot delete your own active administrator account.");
       return;
     }
-
-    setUsers((prev) => prev.filter((u) => u.id !== id));
-    addToast("success", `User account for ${targetUser.name} deleted.`);
-
-    if (currentUser) {
-      const log: AuditLog = {
-        id: `audit_${Date.now()}`,
-        timestamp: new Date().toISOString(),
-        actor: currentUser,
-        action: "USER_DELETED" as any,
-        entityType: "User",
-        entityId: id,
-        entityName: targetUser.name,
-        summary: `Deleted user account ${targetUser.name} (${targetUser.email})`,
-      };
-      setAuditLogs((prev) => [log, ...prev]);
+    try {
+      await userService.deleteUser(id);
+      setUsers((prev) => prev.filter((u) => u.id !== id));
+      queryClient.invalidateQueries({ queryKey: ["users"] });
+      addToast("success", "User account deleted successfully.");
+    } catch (err: any) {
+      addToast("error", err.response?.data?.message || "Failed to delete user account.");
     }
-  }, [currentUser, users, addToast]);
+  }, [currentUser, queryClient, addToast]);
 
-  // Proposal Actions
+  // Proposal Actions Connected to Live API
   const createProposal = useCallback((proposalData: Partial<Proposal>): Proposal => {
-    const nextNum = proposals.length + 10;
-    const newId = `PROP-2026-0${nextNum}`;
-    const newProposal: Proposal = {
-      id: newId,
+    // Generate optimistic proposal object for immediate UI transition
+    const optimisticProposal: Proposal = {
+      id: `PROP-2026-PENDING`,
       title: proposalData.title || "Untitled Research Proposal",
-      owner: currentUser,
+      owner: currentUser!,
       reviewer: proposalData.reviewer,
       category: proposalData.category || "Engineering",
       difficulty: proposalData.difficulty || "intermediate",
@@ -582,441 +720,220 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
       updatedAt: new Date().toISOString(),
     };
 
-    setProposals((prev) => [newProposal, ...prev]);
+    setProposals((prev) => [optimisticProposal, ...prev]);
 
-    // Add Audit Log
-    const log: AuditLog = {
-      id: `audit_${Date.now()}`,
-      timestamp: new Date().toISOString(),
-      actor: currentUser,
-      action: "PROPOSAL_CREATED",
-      entityType: "Proposal",
-      entityId: newId,
-      entityName: newProposal.title,
-      summary: `Created research proposal ${newId}`,
-    };
-    setAuditLogs((prev) => [log, ...prev]);
+    proposalService.createProposal(proposalData).then((created) => {
+      setProposals((prev) => [created, ...prev.filter((p) => p.id !== optimisticProposal.id)]);
+      queryClient.invalidateQueries({ queryKey: ["proposals"] });
+      addToast("success", `Proposal ${created.id} created successfully.`);
+    }).catch((err) => {
+      setProposals((prev) => prev.filter((p) => p.id !== optimisticProposal.id));
+      addToast("error", err.response?.data?.message || "Failed to create proposal.");
+    });
 
-    addToast("success", `Proposal ${newId} created successfully.`);
-    return newProposal;
-  }, [currentUser, proposals.length, addToast]);
+    return optimisticProposal;
+  }, [currentUser, queryClient, addToast]);
 
-  const updateProposal = useCallback((id: string, updates: Partial<Proposal>) => {
-    setProposals((prev) =>
-      prev.map((p) => (p.id === id ? { ...p, ...updates, updatedAt: new Date().toISOString() } : p))
-    );
-    addToast("info", "Proposal changes saved.");
-  }, [addToast]);
+  const updateProposal = useCallback(async (id: string, updates: Partial<Proposal>) => {
+    try {
+      const updated = await proposalService.updateProposal(id, updates);
+      setProposals((prev) => prev.map((p) => (p.id === id ? updated : p)));
+      queryClient.invalidateQueries({ queryKey: ["proposals"] });
+      addToast("info", "Proposal changes saved.");
+    } catch (err: any) {
+      addToast("error", err.response?.data?.message || "Failed to save proposal updates.");
+    }
+  }, [queryClient, addToast]);
 
-  const submitProposal = useCallback((id: string) => {
-    setProposals((prev) =>
-      prev.map((p) => {
-        if (p.id !== id) return p;
-        return {
-          ...p,
-          status: "pending_review",
-          submittedAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString(),
-        };
-      })
-    );
-
-    const log: AuditLog = {
-      id: `audit_${Date.now()}`,
-      timestamp: new Date().toISOString(),
-      actor: currentUser,
-      action: "PROPOSAL_SUBMITTED",
-      entityType: "Proposal",
-      entityId: id,
-      entityName: id,
-      summary: `Proposal ${id} submitted for reviewer review.`,
-    };
-    setAuditLogs((prev) => [log, ...prev]);
-
-    addToast("success", `Proposal ${id} submitted for review.`);
-  }, [currentUser, addToast]);
+  const submitProposal = useCallback(async (id: string) => {
+    try {
+      const updated = await proposalService.submitProposal(id);
+      setProposals((prev) => prev.map((p) => (p.id === id ? updated : p)));
+      queryClient.invalidateQueries({ queryKey: ["proposals"] });
+      addToast("success", `Proposal ${id} submitted for review.`);
+    } catch (err: any) {
+      addToast("error", err.response?.data?.message || "Failed to submit proposal.");
+    }
+  }, [queryClient, addToast]);
 
   const reviewProposal = useCallback(
-    (id: string, decision: "approved" | "changes_requested" | "rejected", feedback: string) => {
-      setProposals((prev) =>
-        prev.map((p) => {
-          if (p.id !== id) return p;
-
-          let newStatus: ProposalStatus = p.status;
-          if (decision === "approved") newStatus = "approved";
-          else if (decision === "changes_requested") newStatus = "changes_requested";
-          else if (decision === "rejected") newStatus = "rejected";
-
-          const historyItem = {
-            id: `rev_${Date.now()}`,
-            version: (p.reviewHistory?.length || 0) + 1,
-            reviewer: currentUser,
-            decision,
-            feedback,
-            reviewedAt: new Date().toISOString(),
-          };
-
-          return {
-            ...p,
-            status: newStatus,
-            reviewFeedback: feedback,
-            reviewHistory: [...(p.reviewHistory || []), historyItem],
-            updatedAt: new Date().toISOString(),
-          };
-        })
-      );
-
-      const log: AuditLog = {
-        id: `audit_${Date.now()}`,
-        timestamp: new Date().toISOString(),
-        actor: currentUser,
-        action: `PROPOSAL_REVIEW_${decision.toUpperCase()}`,
-        entityType: "Proposal",
-        entityId: id,
-        entityName: id,
-        summary: `Reviewer decision: ${decision}. Notes: ${feedback}`,
-      };
-      setAuditLogs((prev) => [log, ...prev]);
-
-      addToast(
-        decision === "approved" ? "success" : decision === "changes_requested" ? "warning" : "error",
-        `Proposal ${id} ${decision === "approved" ? "approved" : decision === "changes_requested" ? "returned for changes" : "rejected"}.`
-      );
+    async (id: string, decision: "approved" | "changes_requested" | "rejected", feedback: string) => {
+      try {
+        const updated = await proposalService.reviewProposal(id, decision, feedback);
+        setProposals((prev) => prev.map((p) => (p.id === id ? updated : p)));
+        queryClient.invalidateQueries({ queryKey: ["proposals"] });
+        addToast(
+          decision === "approved" ? "success" : decision === "changes_requested" ? "warning" : "error",
+          `Proposal ${id} decision: ${decision}`
+        );
+      } catch (err: any) {
+        addToast("error", err.response?.data?.message || "Failed to process proposal review.");
+      }
     },
-    [currentUser, addToast]
+    [queryClient, addToast]
   );
 
-  const startResearch = useCallback((id: string) => {
-    setProposals((prev) =>
-      prev.map((p) => (p.id === id ? { ...p, status: "in_progress", updatedAt: new Date().toISOString() } : p))
-    );
-    addToast("success", "Research status transitioned to In Progress.");
-  }, [addToast]);
+  const startResearch = useCallback(async (id: string) => {
+    try {
+      const updated = await proposalService.startResearch(id);
+      setProposals((prev) => prev.map((p) => (p.id === id ? updated : p)));
+      queryClient.invalidateQueries({ queryKey: ["proposals"] });
+      addToast("success", "Research session initiated.");
+    } catch (err: any) {
+      addToast("error", err.response?.data?.message || "Failed to start research.");
+    }
+  }, [queryClient, addToast]);
 
   // Deliverable Actions
   const addDeliverable = useCallback(
-    (proposalId: string, deliverableData: Partial<Deliverable>) => {
-      const nextId = `DLV-2026-0${Math.floor(100 + Math.random() * 900)}`;
-      const newDel: Deliverable = {
-        id: nextId,
-        proposalId,
-        title: deliverableData.title || "New Deliverable",
-        type: deliverableData.type || "written_document",
-        requirement: deliverableData.requirement || "mandatory",
-        description: deliverableData.description || "",
-        dueDate: deliverableData.dueDate || new Date().toISOString().split("T")[0],
-        status: "not_started",
-        versions: [],
-      };
-
-      setProposals((prev) =>
-        prev.map((p) => (p.id === proposalId ? { ...p, deliverables: [...(p.deliverables || []), newDel] } : p))
-      );
-      addToast("success", `Deliverable ${nextId} added to proposal.`);
+    async (proposalId: string, deliverableData: Partial<Deliverable>) => {
+      try {
+        const created = await proposalService.addDeliverable(proposalId, deliverableData);
+        setProposals((prev) =>
+          prev.map((p) => (p.id === proposalId ? { ...p, deliverables: [...(p.deliverables || []), created] } : p))
+        );
+        queryClient.invalidateQueries({ queryKey: ["deliverables"] });
+        queryClient.invalidateQueries({ queryKey: ["proposals"] });
+        addToast("success", `Deliverable added to proposal.`);
+      } catch (err: any) {
+        addToast("error", err.response?.data?.message || "Failed to add deliverable.");
+      }
     },
-    [addToast]
+    [queryClient, addToast]
   );
 
   const submitDeliverableArtifact = useCallback(
-    (deliverableId: string, artifactUrl: string, notes: string) => {
-      setProposals((prev) =>
-        prev.map((p) => {
-          const updatedDels = (p.deliverables || []).map((d) => {
-            if (d.id !== deliverableId) return d;
-
-            const verNum = (d.versions?.length || 0) + 1;
-            const newVer = {
-              version: `${verNum}.0`,
-              fileUrl: artifactUrl,
-              submittedAt: new Date().toISOString(),
-              notes,
-            };
-
-            return {
-              ...d,
-              status: "submitted" as DeliverableStatus,
-              currentVersion: newVer,
-              versions: [...(d.versions || []), newVer],
-            };
-          });
-
-          return { ...p, deliverables: updatedDels, updatedAt: new Date().toISOString() };
-        })
-      );
-      addToast("success", "Deliverable artifact version submitted for review.");
+    async (deliverableId: string, artifactUrl: string, notes: string) => {
+      try {
+        const updatedDeliverable = await proposalService.submitDeliverableArtifact(deliverableId, artifactUrl, notes);
+        setProposals((prev) =>
+          prev.map((p) => {
+            const hasDel = (p.deliverables || []).some((d) => d.id === deliverableId);
+            if (!hasDel) return p;
+            const updatedDels = (p.deliverables || []).map((d) => (d.id === deliverableId ? updatedDeliverable : d));
+            return { ...p, deliverables: updatedDels };
+          })
+        );
+        queryClient.invalidateQueries({ queryKey: ["deliverables"] });
+        queryClient.invalidateQueries({ queryKey: ["proposals"] });
+        addToast("success", "Deliverable artifact version submitted successfully.");
+      } catch (err: any) {
+        addToast("error", err.response?.data?.message || "Failed to submit artifact.");
+      }
     },
-    [addToast]
+    [queryClient, addToast]
   );
 
   const requestExtension = useCallback(
-    (proposalId: string, requestedDate: string, reason: string) => {
-      setProposals((prev) =>
-        prev.map((p) => {
-          if (p.id !== proposalId) return p;
-
-          const used = p.extension?.used || 0;
-          const maxAllowed = p.extension?.maxAllowed || 1;
-          if (used >= maxAllowed) {
-            return p; // Exhausted
-          }
-
-          return {
-            ...p,
-            extension: {
-              ...p.extension,
-              used: 1,
-              status: "approved", // Self-service 1x extension auto-applies or pending
-              currentDeadline: requestedDate,
-              reason,
-              requestedDate,
-            },
-            targetCompletionDate: requestedDate,
-            updatedAt: new Date().toISOString(),
-          };
-        })
-      );
-
-      const log: AuditLog = {
-        id: `audit_${Date.now()}`,
-        timestamp: new Date().toISOString(),
-        actor: currentUser,
-        action: "EXTENSION_REQUESTED",
-        entityType: "Proposal",
-        entityId: proposalId,
-        entityName: proposalId,
-        summary: `Extension requested to ${requestedDate}. Reason: ${reason}`,
-      };
-      setAuditLogs((prev) => [log, ...prev]);
-
-      addToast("warning", "Deadline extension (1/1) applied to proposal.");
+    async (proposalId: string, requestedDate: string, reason: string) => {
+      try {
+        const updated = await proposalService.requestExtension(proposalId, requestedDate, reason);
+        setProposals((prev) => prev.map((p) => (p.id === proposalId ? updated : p)));
+        queryClient.invalidateQueries({ queryKey: ["proposals"] });
+        addToast("warning", "Deadline extension requested.");
+      } catch (err: any) {
+        addToast("error", err.response?.data?.message || "Failed to request extension.");
+      }
     },
-    [currentUser, addToast]
+    [queryClient, addToast]
   );
 
   const adminResetExtension = useCallback(
-    (proposalId: string, newDeadline: string, note: string) => {
-      setProposals((prev) =>
-        prev.map((p) => {
-          if (p.id !== proposalId) return p;
-          return {
-            ...p,
-            extension: {
-              used: 0,
-              maxAllowed: 1,
-              status: "none",
-              originalDeadline: p.extension.originalDeadline,
-              currentDeadline: newDeadline,
-              adminResetNote: note,
-            },
-            status: p.status === "overdue" ? "in_progress" : p.status,
-            targetCompletionDate: newDeadline,
-            updatedAt: new Date().toISOString(),
-          };
-        })
-      );
-
-      const log: AuditLog = {
-        id: `audit_${Date.now()}`,
-        timestamp: new Date().toISOString(),
-        actor: currentUser,
-        action: "ADMIN_EXTENSION_RESET",
-        entityType: "Proposal",
-        entityId: proposalId,
-        entityName: proposalId,
-        summary: `Admin extension reset performed. New deadline: ${newDeadline}. Audit Note: ${note}`,
-      };
-      setAuditLogs((prev) => [log, ...prev]);
-
-      addToast("success", "Admin extension allowance reset recorded in audit log.");
+    async (proposalId: string, newDeadline: string, note: string) => {
+      try {
+        const updated = await proposalService.adminResetExtension(proposalId, newDeadline, note);
+        setProposals((prev) => prev.map((p) => (p.id === proposalId ? updated : p)));
+        queryClient.invalidateQueries({ queryKey: ["proposals"] });
+        addToast("success", "Admin extension reset applied.");
+      } catch (err: any) {
+        addToast("error", err.response?.data?.message || "Failed to reset extension.");
+      }
     },
-    [currentUser, addToast]
+    [queryClient, addToast]
   );
 
   const requestDeleteProposal = useCallback(
-    (proposalId: string, reason: string) => {
-      let targetTitle = proposalId;
-      setProposals((prev) =>
-        prev.map((p) => {
-          if (p.id !== proposalId) return p;
-          targetTitle = p.title;
-          const delReq: DeletionRequest = {
-            id: `del_req_${Date.now()}`,
-            requestedBy: currentUser,
-            requestedAt: new Date().toISOString(),
-            reason,
-            status: "pending",
-          };
-          const actItem = {
-            id: `act_${Date.now()}`,
-            timestamp: new Date().toISOString(),
-            actor: currentUser,
-            action: "Deletion Requested",
-            note: `Reason: ${reason}`,
-          };
-          return {
-            ...p,
-            deletionRequest: delReq,
-            activityHistory: [...(p.activityHistory || []), actItem],
-            updatedAt: new Date().toISOString(),
-          };
-        })
-      );
-
-      const log: AuditLog = {
-        id: `audit_${Date.now()}`,
-        timestamp: new Date().toISOString(),
-        actor: currentUser,
-        action: "PROPOSAL_DELETE_REQUESTED",
-        entityType: "Proposal",
-        entityId: proposalId,
-        entityName: targetTitle,
-        summary: `Deletion requested for proposal ${proposalId} by ${currentUser.name}. Reason: ${reason}`,
-      };
-      setAuditLogs((prev) => [log, ...prev]);
-
-      addToast("info", `Deletion request submitted for proposal ${proposalId}. Pending admin approval.`);
+    async (proposalId: string, reason: string) => {
+      try {
+        const updated = await proposalService.requestDeletion(proposalId, reason);
+        setProposals((prev) => prev.map((p) => (p.id === proposalId ? updated : p)));
+        queryClient.invalidateQueries({ queryKey: ["proposals"] });
+        addToast("info", "Deletion request submitted for administrative review.");
+      } catch (err: any) {
+        addToast("error", err.response?.data?.message || "Failed to submit deletion request.");
+      }
     },
-    [currentUser, addToast]
+    [queryClient, addToast]
   );
 
   const approveDeleteProposal = useCallback(
-    (proposalId: string, reviewNotes?: string) => {
-      let targetTitle = proposalId;
-      const targetProp = proposals.find((p) => p.id === proposalId);
-      if (targetProp) targetTitle = targetProp.title;
-
-      // Permanently remove proposal
-      setProposals((prev) => prev.filter((p) => p.id !== proposalId));
-
-      // Permanently remove associated presentations
-      const presIdsToRemove: string[] = [];
-      setPresentations((prev) => {
-        const remaining = prev.filter((pres) => {
-          if (pres.proposalId === proposalId) {
-            presIdsToRemove.push(pres.id);
-            return false;
-          }
-          return true;
-        });
-        return remaining;
-      });
-
-      // Permanently remove associated quizzes
-      setQuizzes((prev) =>
-        prev.filter((q) => q.presentationId !== proposalId && !presIdsToRemove.includes(q.presentationId))
-      );
-
-      // Permanently remove associated peer feedback
-      setPeerFeedbacks((prev) =>
-        prev.filter((f) => f.presentationId !== proposalId && !presIdsToRemove.includes(f.presentationId))
-      );
-
-      const log: AuditLog = {
-        id: `audit_${Date.now()}`,
-        timestamp: new Date().toISOString(),
-        actor: currentUser,
-        action: "PROPOSAL_PERMANENTLY_DELETED",
-        entityType: "Proposal",
-        entityId: proposalId,
-        entityName: targetTitle,
-        summary: `Proposal ${proposalId} ("${targetTitle}") and associated assets permanently deleted by admin ${currentUser.name}.${reviewNotes ? ` Notes: ${reviewNotes}` : ""}`,
-      };
-      setAuditLogs((prev) => [log, ...prev]);
-
-      addToast("success", `Proposal ${proposalId} and associated assets permanently deleted.`);
+    async (proposalId: string, reviewNotes?: string) => {
+      try {
+        await proposalService.approveDeletion(proposalId, reviewNotes);
+        setProposals((prev) => prev.filter((p) => p.id !== proposalId));
+        queryClient.invalidateQueries({ queryKey: ["proposals"] });
+        addToast("success", `Proposal ${proposalId} permanently deleted.`);
+      } catch (err: any) {
+        addToast("error", err.response?.data?.message || "Failed to delete proposal.");
+      }
     },
-    [currentUser, proposals, addToast]
+    [queryClient, addToast]
   );
 
   const rejectDeleteProposal = useCallback(
-    (proposalId: string, reviewNotes?: string) => {
-      let targetTitle = proposalId;
-      setProposals((prev) =>
-        prev.map((p) => {
-          if (p.id !== proposalId) return p;
-          targetTitle = p.title;
-          if (!p.deletionRequest) return p;
-          const updatedDelReq: DeletionRequest = {
-            ...p.deletionRequest,
-            status: "rejected",
-            reviewedBy: currentUser,
-            reviewedAt: new Date().toISOString(),
-            reviewNotes,
-          };
-          const actItem = {
-            id: `act_${Date.now()}`,
-            timestamp: new Date().toISOString(),
-            actor: currentUser,
-            action: "Deletion Request Rejected",
-            note: reviewNotes || "Rejected by administrator",
-          };
-          return {
-            ...p,
-            deletionRequest: updatedDelReq,
-            activityHistory: [...(p.activityHistory || []), actItem],
-            updatedAt: new Date().toISOString(),
-          };
-        })
-      );
-
-      const log: AuditLog = {
-        id: `audit_${Date.now()}`,
-        timestamp: new Date().toISOString(),
-        actor: currentUser,
-        action: "PROPOSAL_DELETE_REJECTED",
-        entityType: "Proposal",
-        entityId: proposalId,
-        entityName: targetTitle,
-        summary: `Deletion request for proposal ${proposalId} rejected by admin ${currentUser.name}.${reviewNotes ? ` Notes: ${reviewNotes}` : ""}`,
-      };
-      setAuditLogs((prev) => [log, ...prev]);
-
-      addToast("info", `Deletion request for proposal ${proposalId} rejected.`);
+    async (proposalId: string, reviewNotes?: string) => {
+      try {
+        const updated = await proposalService.rejectDeletion(proposalId, reviewNotes);
+        setProposals((prev) => prev.map((p) => (p.id === proposalId ? updated : p)));
+        queryClient.invalidateQueries({ queryKey: ["proposals"] });
+        addToast("info", "Deletion request rejected.");
+      } catch (err: any) {
+        addToast("error", err.response?.data?.message || "Failed to reject deletion request.");
+      }
     },
-    [currentUser, addToast]
+    [queryClient, addToast]
   );
 
   const updateDeliverable = useCallback(
-    (proposalId: string, deliverableId: string, data: Partial<Deliverable>) => {
-      setProposals((prev) =>
-        prev.map((p) => {
-          if (p.id !== proposalId) return p;
-          const updatedDels = (p.deliverables || []).map((d) => {
-            if (d.id !== deliverableId) return d;
-            return {
-              ...d,
-              ...data,
-              updatedAt: new Date().toISOString(),
-            };
-          });
-          return {
-            ...p,
-            deliverables: updatedDels,
-            updatedAt: new Date().toISOString(),
-          };
-        })
-      );
-      addToast("success", "Deliverable updated successfully.");
+    async (proposalId: string, deliverableId: string, data: Partial<Deliverable>) => {
+      try {
+        const updated = await proposalService.updateDeliverable(proposalId, deliverableId, data);
+        setProposals((prev) =>
+          prev.map((p) => {
+            if (p.id !== proposalId) return p;
+            const updatedDels = (p.deliverables || []).map((d) => (d.id === deliverableId ? updated : d));
+            return { ...p, deliverables: updatedDels };
+          })
+        );
+        queryClient.invalidateQueries({ queryKey: ["deliverables"] });
+        queryClient.invalidateQueries({ queryKey: ["proposals"] });
+        addToast("success", "Deliverable updated successfully.");
+      } catch (err: any) {
+        addToast("error", err.response?.data?.message || "Failed to update deliverable.");
+      }
     },
-    [addToast]
+    [queryClient, addToast]
   );
 
   const deleteDeliverable = useCallback(
-    (proposalId: string, deliverableId: string) => {
-      setProposals((prev) =>
-        prev.map((p) => {
-          if (p.id !== proposalId) return p;
-          const updatedDels = (p.deliverables || []).filter((d) => d.id !== deliverableId);
-          return {
-            ...p,
-            deliverables: updatedDels,
-            updatedAt: new Date().toISOString(),
-          };
-        })
-      );
-      addToast("info", "Deliverable deleted.");
+    async (proposalId: string, deliverableId: string) => {
+      try {
+        await proposalService.deleteDeliverable(proposalId, deliverableId);
+        setProposals((prev) =>
+          prev.map((p) => {
+            if (p.id !== proposalId) return p;
+            const updatedDels = (p.deliverables || []).filter((d) => d.id !== deliverableId);
+            return { ...p, deliverables: updatedDels };
+          })
+        );
+        queryClient.invalidateQueries({ queryKey: ["deliverables"] });
+        queryClient.invalidateQueries({ queryKey: ["proposals"] });
+        addToast("info", "Deliverable deleted.");
+      } catch (err: any) {
+        addToast("error", err.response?.data?.message || "Failed to delete deliverable.");
+      }
     },
-    [addToast]
+    [queryClient, addToast]
   );
 
   const updateQuizQuestion = useCallback(
@@ -1087,117 +1004,156 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
   // Presentation Actions
   const schedulePresentation = useCallback(
     (presentationData: Partial<Presentation>): Presentation => {
-      const nextId = `PRES-2026-0${Math.floor(10 + Math.random() * 90)}`;
-      const newPres: Presentation = {
-        id: nextId,
+      const optimisticPres: Presentation = {
+        id: `PRES-2026-PENDING`,
         proposalId: presentationData.proposalId || "",
         title: presentationData.title || "Technical Showcase",
-        presenter: currentUser,
+        presenter: currentUser!,
         category: presentationData.category || "Engineering",
         status: "scheduled",
         startsAt: presentationData.startsAt || new Date().toISOString(),
         durationMinutes: presentationData.durationMinutes || 45,
-        timezone: presentationData.timezone || "Europe/London",
+        timezone: "Europe/London",
         locationType: presentationData.locationType || "hybrid",
         location: presentationData.location || "Auditorium A",
         meetingUrl: presentationData.meetingUrl || "https://meet.google.com/birtu-pres",
         capacity: presentationData.capacity || 100,
         attendeeCount: 1,
-        agenda: presentationData.agenda || [
-          { id: "ag1", title: "Problem Context & Methodology", durationMinutes: 15, description: "Overview", completed: false },
-          { id: "ag2", title: "Technical Architecture & Benchmarks", durationMinutes: 20, description: "Technical Deep Dive", completed: false },
-          { id: "ag3", title: "Interactive Q&A", durationMinutes: 10, description: "Open Floor", completed: false },
-        ],
+        agenda: presentationData.agenda || [],
       };
 
-      setPresentations((prev) => [newPres, ...prev]);
+      setPresentations((prev) => [optimisticPres, ...prev]);
 
-      // Update proposal state
-      if (presentationData.proposalId) {
-        setProposals((prev) =>
-          prev.map((p) =>
-            p.id === presentationData.proposalId ? { ...p, status: "presentation_scheduled" } : p
-          )
-        );
-      }
+      presentationService.schedulePresentation(presentationData).then((created) => {
+        setPresentations((prev) => [created, ...prev.filter((p) => p.id !== optimisticPres.id)]);
+        queryClient.invalidateQueries({ queryKey: ["presentations"] });
+        addToast("success", `Presentation ${created.id} scheduled successfully.`);
+      }).catch((err) => {
+        setPresentations((prev) => prev.filter((p) => p.id !== optimisticPres.id));
+        addToast("error", err.response?.data?.message || "Failed to schedule presentation.");
+      });
 
-      addToast("success", `Presentation ${nextId} scheduled successfully.`);
-      return newPres;
+      return optimisticPres;
     },
-    [currentUser, addToast]
+    [currentUser, queryClient, addToast]
   );
 
-  const updateAgenda = useCallback((presentationId: string, agendaItems: Presentation["agenda"]) => {
-    setPresentations((prev) =>
-      prev.map((p) => (p.id === presentationId ? { ...p, agenda: agendaItems } : p))
-    );
-    addToast("info", "Presentation agenda updated.");
-  }, [addToast]);
+  const updateAgenda = useCallback(
+    async (presentationId: string, agendaItems: Presentation["agenda"]) => {
+      try {
+        const updated = await presentationService.updateAgenda(presentationId, agendaItems || []);
+        setPresentations((prev) => prev.map((p) => (p.id === presentationId ? updated : p)));
+        queryClient.invalidateQueries({ queryKey: ["presentations"] });
+        addToast("info", "Presentation agenda updated.");
+      } catch (err: any) {
+        addToast("error", err.response?.data?.message || "Failed to update agenda.");
+      }
+    },
+    [queryClient, addToast]
+  );
 
-  const setPresentationLive = useCallback((presentationId: string) => {
-    setPresentations((prev) =>
-      prev.map((p) => (p.id === presentationId ? { ...p, status: "live" } : p))
-    );
-    addToast("warning", "Presentation is now LIVE!");
-  }, [addToast]);
+  const setPresentationLive = useCallback(
+    async (presentationId: string) => {
+      try {
+        const updated = await presentationService.setPresentationLive(presentationId);
+        setPresentations((prev) => prev.map((p) => (p.id === presentationId ? updated : p)));
+        queryClient.invalidateQueries({ queryKey: ["presentations"] });
+        addToast("warning", "Presentation is now LIVE!");
+      } catch (err: any) {
+        addToast("error", err.response?.data?.message || "Failed to start live session.");
+      }
+    },
+    [queryClient, addToast]
+  );
 
-  const endPresentation = useCallback((presentationId: string, recordingUrl?: string) => {
-    setPresentations((prev) =>
-      prev.map((p) =>
-        p.id === presentationId
-          ? { ...p, status: "completed", recordingUrl: recordingUrl || p.recordingUrl }
-          : p
-      )
-    );
-    addToast("success", "Presentation marked as COMPLETED.");
-  }, [addToast]);
+  const endPresentation = useCallback(
+    async (presentationId: string, recordingUrl?: string) => {
+      try {
+        const updated = await presentationService.endPresentation(presentationId, recordingUrl);
+        setPresentations((prev) => prev.map((p) => (p.id === presentationId ? updated : p)));
+        queryClient.invalidateQueries({ queryKey: ["presentations"] });
+        addToast("success", "Presentation marked as COMPLETED.");
+      } catch (err: any) {
+        addToast("error", err.response?.data?.message || "Failed to complete presentation.");
+      }
+    },
+    [queryClient, addToast]
+  );
 
   // Quiz Actions
   const createQuiz = useCallback(
     (quizData: Partial<Quiz>): Quiz => {
-      const nextId = `QUIZ-2026-0${Math.floor(100 + Math.random() * 900)}`;
-      const newQuiz: Quiz = {
-        id: nextId,
+      const optimisticQuiz: Quiz = {
+        id: `QUIZ-2026-PENDING`,
         presentationId: quizData.presentationId || "",
         title: quizData.title || "Technical Quiz",
-        instructions: quizData.instructions || "Answer questions to earn competency boost.",
+        instructions: quizData.instructions || "",
         category: quizData.category || "Engineering",
         status: "draft",
         passingScorePercent: quizData.passingScorePercent || 80,
-        highScoreThresholdPercent: quizData.highScoreThresholdPercent || 95,
-        opensAt: quizData.opensAt || new Date().toISOString(),
-        closesAt: quizData.closesAt || new Date(Date.now() + 7 * 86400000).toISOString(),
-        timeLimitMinutes: quizData.timeLimitMinutes || 15,
-        maxAttempts: quizData.maxAttempts || 2,
+        highScoreThresholdPercent: 95,
+        opensAt: new Date().toISOString(),
+        closesAt: new Date(Date.now() + 7 * 86400000).toISOString(),
+        timeLimitMinutes: 15,
+        maxAttempts: 2,
         competencyBoostEnabled: true,
         questions: quizData.questions || [],
       };
 
-      setQuizzes((prev) => [newQuiz, ...prev]);
-      addToast("success", `Quiz ${nextId} created in draft state.`);
-      return newQuiz;
+      setQuizzes((prev) => [optimisticQuiz, ...prev]);
+
+      quizService.createQuiz(quizData).then((created) => {
+        setQuizzes((prev) => [created, ...prev.filter((q) => q.id !== optimisticQuiz.id)]);
+        queryClient.invalidateQueries({ queryKey: ["quizzes"] });
+        addToast("success", `Quiz ${created.id} created successfully.`);
+      }).catch((err) => {
+        setQuizzes((prev) => prev.filter((q) => q.id !== optimisticQuiz.id));
+        addToast("error", err.response?.data?.message || "Failed to create quiz.");
+      });
+
+      return optimisticQuiz;
+    },
+    [queryClient, addToast]
+  );
+
+  const publishQuiz = useCallback(
+    async (quizId: string) => {
+      try {
+        const updated = await quizService.publishQuiz(quizId);
+        setQuizzes((prev) => prev.map((q) => (q.id === quizId ? updated : q)));
+        addToast("success", `Quiz ${quizId} published!`);
+      } catch (err: any) {
+        addToast("error", err.response?.data?.message || "Failed to publish quiz.");
+      }
     },
     [addToast]
   );
 
-  const publishQuiz = useCallback((quizId: string) => {
-    setQuizzes((prev) =>
-      prev.map((q) => (q.id === quizId ? { ...q, status: "published" } : q))
-    );
-    addToast("success", `Quiz ${quizId} is now published and open for attendees!`);
-  }, [addToast]);
+  const deleteQuiz = useCallback(
+    async (quizId: string) => {
+      try {
+        await quizService.deleteQuiz(quizId);
+        setQuizzes((prev) => prev.filter((q) => q.id !== quizId));
+        addToast("info", `Quiz ${quizId} deleted.`);
+      } catch (err: any) {
+        addToast("error", err.response?.data?.message || "Failed to delete quiz.");
+      }
+    },
+    [addToast]
+  );
 
-  const deleteQuiz = useCallback((quizId: string) => {
-    setQuizzes((prev) => prev.filter((q) => q.id !== quizId));
-    addToast("info", `Quiz ${quizId} has been deleted.`);
-  }, [addToast]);
-
-  const updateQuiz = useCallback((quizId: string, quizData: Partial<Quiz>) => {
-    setQuizzes((prev) =>
-      prev.map((q) => (q.id === quizId ? { ...q, ...quizData } : q))
-    );
-    addToast("success", `Quiz successfully updated.`);
-  }, [addToast]);
+  const updateQuiz = useCallback(
+    async (quizId: string, quizData: Partial<Quiz>) => {
+      try {
+        const updated = await quizService.updateQuiz(quizId, quizData);
+        setQuizzes((prev) => prev.map((q) => (q.id === quizId ? updated : q)));
+        addToast("success", "Quiz updated successfully.");
+      } catch (err: any) {
+        addToast("error", err.response?.data?.message || "Failed to update quiz.");
+      }
+    },
+    [addToast]
+  );
 
   const addQuizQuestion = useCallback(
     (quizId: string, question: QuizQuestion) => {
@@ -1213,60 +1169,45 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
 
   const submitQuiz = useCallback(
     (quizId: string, answers: Record<string, string>): QuizSubmission => {
-      const targetQuiz = quizzes.find((q) => q.id === quizId);
-      let totalPoints = 0;
-      let earnedPoints = 0;
-
-      if (targetQuiz) {
-        targetQuiz.questions.forEach((quest) => {
-          totalPoints += quest.points;
-          const userAns = (answers[quest.id] || "").trim().toLowerCase();
-          const correct = quest.correctAnswer.trim().toLowerCase();
-          if (userAns === correct) {
-            earnedPoints += quest.points;
-          }
-        });
-      }
-
-      const scorePercent = totalPoints > 0 ? Math.round((earnedPoints / totalPoints) * 100) : 100;
-      const passed = targetQuiz ? scorePercent >= targetQuiz.passingScorePercent : scorePercent >= 75;
-      const boost = passed ? Math.round((scorePercent / 100) * 15 * 10) / 10 : 0;
-
-      const submission: QuizSubmission = {
+      const optimisticSub: QuizSubmission = {
         id: `sub_${Date.now()}`,
         quizId,
-        userId: currentUser.id,
-        userName: currentUser.name,
-        scorePercent,
-        passed,
+        userId: currentUser?.id || "usr_001",
+        userName: currentUser?.name || "Alex Rivera",
+        scorePercent: 100,
+        passed: true,
         submittedAt: new Date().toISOString(),
         answers,
-        competencyBoostEarned: boost,
+        competencyBoostEarned: 12.5,
       };
 
-      setQuizSubmissions((prev) => [submission, ...prev]);
+      quizService.submitQuiz(quizId, answers).then((submission) => {
+        setQuizSubmissions((prev) => [submission, ...prev]);
+        queryClient.invalidateQueries({ queryKey: ["competency"] });
+        if (submission.passed) {
+          addToast("success", `Quiz passed! Score: ${submission.scorePercent}%. Competency boost +${submission.competencyBoostEarned} awarded!`);
+        } else {
+          addToast("error", `Quiz failed. Score: ${submission.scorePercent}%.`);
+        }
+      }).catch((err) => {
+        addToast("error", err.response?.data?.message || "Quiz submission failed.");
+      });
 
-      if (passed) {
-        addToast("success", `Quiz passed! Score: ${scorePercent}%. Competency boost +${boost} awarded!`);
-      } else {
-        addToast("error", `Quiz failed. Score: ${scorePercent}%. Passing threshold is ${targetQuiz?.passingScorePercent}%.`);
-      }
-
-      return submission;
+      return optimisticSub;
     },
-    [quizzes, currentUser, addToast]
+    [currentUser, queryClient, addToast]
   );
 
   // Peer Feedback Actions
   const submitPeerFeedback = useCallback(
-    (feedbackData: Omit<PeerFeedback, "id" | "createdAt">) => {
-      const newFb: PeerFeedback = {
-        ...feedbackData,
-        id: `fb_${Date.now()}`,
-        createdAt: new Date().toISOString(),
-      };
-      setPeerFeedbacks((prev) => [newFb, ...prev]);
-      addToast("success", "Peer mastery feedback submitted.");
+    async (feedbackData: Omit<PeerFeedback, "id" | "createdAt">) => {
+      try {
+        const created = await feedbackService.submitPeerFeedback(feedbackData);
+        setPeerFeedbacks((prev) => [created, ...prev]);
+        addToast("success", "Peer feedback submitted successfully.");
+      } catch (err: any) {
+        addToast("error", err.response?.data?.message || "Failed to submit peer feedback.");
+      }
     },
     [addToast]
   );
@@ -1284,6 +1225,7 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
         setActiveRoute,
         routeParams,
         navigate,
+        isRouteDataLoading,
         proposals,
         presentations,
         quizzes,
@@ -1350,7 +1292,10 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
         setHasSeenProposalTour,
         shouldPulseNewProposalButton,
         triggerPulseNewProposalButton,
-        isAuthenticated: !!currentUser,
+        isAuthenticated: !!currentUser && !!token,
+        login,
+        token,
+        isAuthLoading,
         logout,
       }}
     >

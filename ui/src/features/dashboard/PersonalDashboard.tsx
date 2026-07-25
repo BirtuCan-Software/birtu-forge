@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { useAppStore } from "../../stores/useAppStore";
 import { MetricCard } from "../../components/MetricCard";
+import { LoadingSkeleton } from "../../components/LoadingSkeleton";
 import { StatusBadge } from "../../components/Badge";
 import { formatDate, formatPercent, formatScore, formatTime, ensure16Categories } from "../../utils/format";
 import { ViewModeToggle, getDefaultViewMode, ViewMode } from "../../components/ViewModeToggle";
@@ -23,6 +24,7 @@ export const PersonalDashboard: FC = () => {
     proposals,
     presentations,
     competencyRecords,
+    isRouteDataLoading,
     navigate,
     setActiveRoute,
   } = useAppStore();
@@ -39,7 +41,7 @@ export const PersonalDashboard: FC = () => {
   const rawCompetency = (currentUser?.id ? competencyRecords[currentUser.id] : null);
   const competencyCategories = ensure16Categories(rawCompetency?.categories);
   const competency = {
-    overallScore: rawCompetency?.overallScore || 82.5,
+    overallScore: rawCompetency?.overallScore ?? 0,
     categories: competencyCategories,
   };
 
@@ -66,12 +68,14 @@ export const PersonalDashboard: FC = () => {
       </div>
 
       {/* KPI Row (4 Cards) */}
+      {isRouteDataLoading ? (
+        <LoadingSkeleton type="metric" count={4} />
+      ) : (
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 max-w-3xl">
         <MetricCard
           label="Active Proposals"
           value={activeProposals.length}
           unit="proposals"
-          trend={{ value: 1, label: "this quarter" }}
           icon={<FileText className="h-4 w-4 text-[var(--tangelo-500)]" />}
           onClick={() => navigate("/proposals")}
         />
@@ -93,12 +97,12 @@ export const PersonalDashboard: FC = () => {
           label="Competency Score"
           value={formatScore(competency.overallScore)}
           unit="/ 100"
-          trend={{ value: 3.8, label: "vs last month" }}
           icon={<Award className="h-4 w-4 text-[var(--status-success)]" />}
           onClick={() => navigate("/competency/me")}
           highlight
         />
       </div>
+      )}
 
       {/* Main Grid Section */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
@@ -122,7 +126,9 @@ export const PersonalDashboard: FC = () => {
               </div>
             </div>
 
-            {viewMode === "grid" ? (
+            {isRouteDataLoading ? (
+              <LoadingSkeleton type={viewMode === "grid" ? "grid" : "row"} count={4} />
+            ) : viewMode === "grid" ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {userProposals.slice(0, 4).map((prop) => (
                   <div
@@ -225,6 +231,9 @@ export const PersonalDashboard: FC = () => {
               </button>
             </div>
 
+            {isRouteDataLoading ? (
+              <LoadingSkeleton type="row" count={3} />
+            ) : (
             <div className="space-y-3">
               {presentations.map((pres) => (
                 <div
@@ -254,6 +263,7 @@ export const PersonalDashboard: FC = () => {
                 </div>
               ))}
             </div>
+            )}
           </div>
         </div>
 
@@ -274,6 +284,9 @@ export const PersonalDashboard: FC = () => {
               </button>
             </div>
 
+            {isRouteDataLoading ? (
+              <LoadingSkeleton type="row" count={5} />
+            ) : (
             <div className="space-y-3">
               {(competency?.categories || []).slice(0, 5).map((cat) => (
                 <div key={cat.category} className="space-y-1">
@@ -292,6 +305,7 @@ export const PersonalDashboard: FC = () => {
                 </div>
               ))}
             </div>
+            )}
           </div>
 
           {/* Deadline Risk Panel */}
@@ -301,7 +315,9 @@ export const PersonalDashboard: FC = () => {
               <h2 className="text-base font-semibold text-[var(--text-primary)]">Deadline Risk Panel</h2>
             </div>
 
-            {overdueDeliverables.length > 0 ? (
+            {isRouteDataLoading ? (
+              <LoadingSkeleton type="row" count={2} />
+            ) : overdueDeliverables.length > 0 ? (
               <div className="space-y-2">
                 {overdueDeliverables.map((d) => (
                   <div key={d.id} className="p-3 rounded-lg bg-[var(--status-danger)]/10 border border-[var(--status-danger)]/30 text-xs">

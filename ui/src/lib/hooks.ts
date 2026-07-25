@@ -1,5 +1,17 @@
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "./api";
+
+export function useDebouncedValue<T>(value: T, delayMs = 350): T {
+  const [debouncedValue, setDebouncedValue] = useState(value);
+
+  useEffect(() => {
+    const timeout = window.setTimeout(() => setDebouncedValue(value), delayMs);
+    return () => window.clearTimeout(timeout);
+  }, [value, delayMs]);
+
+  return debouncedValue;
+}
 
 // 1. Proposals Hook
 export function useProposalsQuery(params: {
@@ -11,10 +23,17 @@ export function useProposalsQuery(params: {
   searchQuery?: string;
   ownerId?: string;
 }) {
+  const debouncedSearchQuery = useDebouncedValue(params.searchQuery || "");
+  const queryParams = {
+    ...params,
+    searchQuery: debouncedSearchQuery,
+  };
+
   return useQuery({
-    queryKey: ["proposals", params],
-    queryFn: () => api.getProposals(params),
+    queryKey: ["proposals", queryParams],
+    queryFn: () => api.getProposals(queryParams),
     placeholderData: (previousData) => previousData, // smooth pagination transitions
+    staleTime: 30_000,
   });
 }
 
@@ -28,6 +47,7 @@ export function useDeliverablesQuery(params: {
     queryKey: ["deliverables", params],
     queryFn: () => api.getDeliverables(params),
     placeholderData: (previousData) => previousData,
+    staleTime: 30_000,
   });
 }
 
@@ -42,6 +62,7 @@ export function usePresentationsQuery(params: {
     queryKey: ["presentations", params],
     queryFn: () => api.getPresentations(params),
     placeholderData: (previousData) => previousData,
+    staleTime: 30_000,
   });
 }
 
@@ -53,10 +74,17 @@ export function useLibraryItemsQuery(params: {
   difficulty?: string;
   searchQuery?: string;
 }) {
+  const debouncedSearchQuery = useDebouncedValue(params.searchQuery || "");
+  const queryParams = {
+    ...params,
+    searchQuery: debouncedSearchQuery,
+  };
+
   return useQuery({
-    queryKey: ["libraryItems", params],
-    queryFn: () => api.getLibraryItems(params),
+    queryKey: ["libraryItems", queryParams],
+    queryFn: () => api.getLibraryItems(queryParams),
     placeholderData: (previousData) => previousData,
+    staleTime: 30_000,
   });
 }
 
@@ -67,10 +95,17 @@ export function useUsersQuery(params: {
   roleFilter?: string;
   searchTerm?: string;
 }) {
+  const debouncedSearchTerm = useDebouncedValue(params.searchTerm || "");
+  const queryParams = {
+    ...params,
+    searchTerm: debouncedSearchTerm,
+  };
+
   return useQuery({
-    queryKey: ["users", params],
-    queryFn: () => api.getUsers(params),
+    queryKey: ["users", queryParams],
+    queryFn: () => api.getUsers(queryParams),
     placeholderData: (previousData) => previousData,
+    staleTime: 30_000,
   });
 }
 
@@ -80,18 +115,28 @@ export function useAuditLogsQuery(params: {
   limit?: number;
   searchQuery?: string;
 }) {
+  const debouncedSearchQuery = useDebouncedValue(params.searchQuery || "");
+  const queryParams = {
+    ...params,
+    searchQuery: debouncedSearchQuery,
+  };
+
   return useQuery({
-    queryKey: ["auditLogs", params],
-    queryFn: () => api.getAuditLogs(params),
+    queryKey: ["auditLogs", queryParams],
+    queryFn: () => api.getAuditLogs(queryParams),
     placeholderData: (previousData) => previousData,
+    staleTime: 30_000,
   });
 }
 
 // 7. Global Search Hook
 export function useGlobalSearchQuery(query: string) {
+  const debouncedQuery = useDebouncedValue(query.trim(), 350);
+
   return useQuery({
-    queryKey: ["globalSearch", query],
-    queryFn: () => api.globalSearch(query),
-    enabled: query.trim().length > 0,
+    queryKey: ["globalSearch", debouncedQuery],
+    queryFn: () => api.globalSearch(debouncedQuery),
+    enabled: debouncedQuery.length > 0,
+    staleTime: 30_000,
   });
 }

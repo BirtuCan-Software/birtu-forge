@@ -15,11 +15,12 @@ import {
   Filter,
 } from "lucide-react";
 import { useAppStore } from "../../stores/useAppStore";
+import { LoadingSkeleton } from "../../components/LoadingSkeleton";
 import { TECHNICAL_CATEGORIES } from "../../constants";
 import { formatDate } from "../../utils/format";
 
 export const BookmarksView: FC = () => {
-  const { bookmarkedIds, toggleBookmark, isBookmarked, proposals, navigate } = useAppStore();
+  const { bookmarkedIds, toggleBookmark, isBookmarked, proposals, isRouteDataLoading, navigate } = useAppStore();
 
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("all");
@@ -140,7 +141,12 @@ export const BookmarksView: FC = () => {
         )}
       </div>
 
-      {bookmarkedItems.length === 0 ? (
+      {isRouteDataLoading ? (
+        <>
+          <LoadingSkeleton type="metric" count={3} />
+          <LoadingSkeleton type="grid" count={6} />
+        </>
+      ) : bookmarkedItems.length === 0 ? (
         /* Empty State */
         <div className="py-16 px-6 text-center rounded-3xl bg-[var(--surface-1)] border border-[var(--border-subtle)] max-w-2xl mx-auto space-y-6">
           <div className="relative inline-block">

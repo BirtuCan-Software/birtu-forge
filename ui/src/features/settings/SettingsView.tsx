@@ -266,7 +266,7 @@ export const SettingsView: FC = () => {
                   Change Password
                 </h2>
                 <p className="text-[11px] sm:text-xs text-[var(--text-tertiary)] mt-0.5">
-                  Update your account authentication password to maintain system security.
+                  Update your password to keep your account secure.
                 </p>
               </div>
 
@@ -508,4 +508,3 @@ export const SettingsView: FC = () => {
     </div>
   );
 };
-

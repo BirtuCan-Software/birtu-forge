@@ -2,7 +2,7 @@ import { FC } from "react";
 
 interface SkeletonProps {
   count?: number;
-  type?: "card" | "row" | "grid";
+  type?: "card" | "row" | "grid" | "metric";
 }
 
 export const LoadingSkeleton: FC<SkeletonProps> = ({ count = 3, type = "card" }) => {
@@ -46,6 +46,28 @@ export const LoadingSkeleton: FC<SkeletonProps> = ({ count = 3, type = "card" })
             <div className="pt-3 border-t border-[var(--border-subtle)] flex items-center justify-between">
               <div className="h-3 bg-[var(--surface-2)] rounded w-20" />
               <div className="h-3 bg-[var(--surface-2)] rounded w-12" />
+            </div>
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  if (type === "metric") {
+    return (
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 max-w-3xl w-full">
+        {items.map((_, idx) => (
+          <div
+            key={idx}
+            className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-1)] p-3 sm:p-3.5 space-y-3 animate-pulse"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="h-3 bg-[var(--surface-2)] rounded w-24" />
+              <div className="h-4 w-4 rounded bg-[var(--surface-2)]" />
+            </div>
+            <div className="flex items-baseline gap-2">
+              <div className="h-6 bg-[var(--surface-2)] rounded w-12" />
+              <div className="h-3 bg-[var(--surface-2)] rounded w-14" />
             </div>
           </div>
         ))}

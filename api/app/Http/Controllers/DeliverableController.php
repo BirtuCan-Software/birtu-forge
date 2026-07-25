@@ -1,0 +1,166 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Http\Resources\DeliverableResource;
+use App\Models\Deliverable;
+use App\Models\DeliverableVersion;
+use App\Models\Proposal;
+use App\Services\AuditLogService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+
+class DeliverableController extends Controller
+{
+    public function index(Request $request): JsonResponse
+    {
+        $query = Deliverable::with(['proposal.owner', 'versions']);
+
+        $activeTab = $request->input('activeTab', 'all');
+
+        if ($activeTab === 'due_soon') {
+            $now = now()->toDateString();
+            $future = now()->addDays(14)->toDateString();
+            $query->whereBetween('due_date', [$now, $future]);
+        } elseif ($activeTab === 'overdue') {
+            $query->where('status', 'overdue');
+        } elseif ($activeTab === 'submitted') {
+            $query->where('status', 'submitted');
+        } elseif ($activeTab === 'accepted') {
+            $query->where('status', 'accepted');
+        }
+
+        $limit = $request->integer('limit', 5);
+        $deliverables = $query->orderBy('due_date', 'asc')->paginate($limit);
+
+        return response()->json([
+            'data' => DeliverableResource::collection($deliverables->items()),
+            'total' => $deliverables->total(),
+            'page' => $deliverables->currentPage(),
+            'limit' => $deliverables->perPage(),
+            'totalPages' => $deliverables->lastPage(),
+        ]);
+    }
+
+    public function store(Request $request, string $proposalId): JsonResponse
+    {
+        $proposal = Proposal::find($proposalId);
+
+        if (!$proposal) {
+            return response()->json(['message' => 'Proposal not found'], 404);
+        }
+
+        $validated = $request->validate([
+            'title' => 'required|string|max:255',
+            'type' => 'nullable|string',
+            'requirement' => 'nullable|in:mandatory,optional',
+            'description' => 'nullable|string',
+            'dueDate' => 'required|date',
+            'status' => 'nullable|string',
+        ]);
+
+        $nextId = 'DLV-2026-'.rand(100, 999);
+
+        $deliverable = Deliverable::create([
+            'id' => $nextId,
+            'proposal_id' => $proposal->id,
+            'title' => $validated['title'],
+            'type' => $validated['type'] ?? 'written_document',
+            'requirement' => $validated['requirement'] ?? 'mandatory',
+            'description' => $validated['description'] ?? '',
+            'due_date' => $validated['dueDate'],
+            'status' => $validated['status'] ?? 'not_started',
+        ]);
+
+        $deliverable->load(['proposal.owner', 'versions']);
+
+        return response()->json(new DeliverableResource($deliverable), 201);
+    }
+
+    public function update(Request $request, string $proposalId, string $deliverableId): JsonResponse
+    {
+        $deliverable = Deliverable::where('proposal_id', $proposalId)->where('id', $deliverableId)->first();
+
+        if (!$deliverable) {
+            return response()->json(['message' => 'Deliverable not found'], 404);
+        }
+
+        $validated = $request->validate([
+            'title' => 'sometimes|string|max:255',
+            'type' => 'sometimes|string',
+            'requirement' => 'sometimes|in:mandatory,optional',
+            'description' => 'sometimes|nullable|string',
+            'dueDate' => 'sometimes|date',
+            'status' => 'sometimes|string',
+            'reviewerNotes' => 'sometimes|nullable|string',
+        ]);
+
+        $updateData = [];
+        if (isset($validated['title'])) $updateData['title'] = $validated['title'];
+        if (isset($validated['type'])) $updateData['type'] = $validated['type'];
+        if (isset($validated['requirement'])) $updateData['requirement'] = $validated['requirement'];
+        if (array_key_exists('description', $validated)) $updateData['description'] = $validated['description'];
+        if (isset($validated['dueDate'])) $updateData['due_date'] = $validated['dueDate'];
+        if (isset($validated['status'])) $updateData['status'] = $validated['status'];
+        if (array_key_exists('reviewerNotes', $validated)) $updateData['reviewer_notes'] = $validated['reviewerNotes'];
+
+        $deliverable->update($updateData);
+
+        $deliverable->load(['proposal.owner', 'versions']);
+
+        return response()->json(new DeliverableResource($deliverable));
+    }
+
+    public function destroy(string $proposalId, string $deliverableId): JsonResponse
+    {
+        $deliverable = Deliverable::where('proposal_id', $proposalId)->where('id', $deliverableId)->first();
+
+        if (!$deliverable) {
+            return response()->json(['message' => 'Deliverable not found'], 404);
+        }
+
+        $deliverable->delete();
+
+        return response()->json(['message' => 'Deliverable deleted successfully']);
+    }
+
+    public function submitArtifact(Request $request, string $deliverableId): JsonResponse
+    {
+        $deliverable = Deliverable::find($deliverableId);
+
+        if (!$deliverable) {
+            return response()->json(['message' => 'Deliverable not found'], 404);
+        }
+
+        $validated = $request->validate([
+            'fileUrl' => 'required|string',
+            'notes' => 'nullable|string',
+        ]);
+
+        $versionCount = $deliverable->versions()->count() + 1;
+        $versionNumber = number_format($versionCount, 1);
+
+        $version = DeliverableVersion::create([
+            'deliverable_id' => $deliverable->id,
+            'version' => $versionNumber,
+            'file_url' => $validated['fileUrl'],
+            'notes' => $validated['notes'] ?? '',
+            'submitted_at' => now(),
+        ]);
+
+        $deliverable->update(['status' => 'submitted']);
+
+        AuditLogService::log(
+            $request->user(),
+            'ARTIFACT_SUBMITTED',
+            'Deliverable',
+            $deliverable->id,
+            $deliverable->title,
+            "Version {$versionNumber} artifact submitted for deliverable {$deliverable->id}"
+        );
+
+        $deliverable->load(['proposal.owner', 'versions']);
+
+        return response()->json(new DeliverableResource($deliverable));
+    }
+}

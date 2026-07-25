@@ -1,4 +1,5 @@
 import React, { FC, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import {
   FileText,
   CheckSquare,
@@ -14,6 +15,7 @@ import {
 } from "lucide-react";
 import { useAppStore } from "../../stores/useAppStore";
 import { EntityHeader } from "../../components/EntityHeader";
+import { LoadingSkeleton } from "../../components/LoadingSkeleton";
 import { StatusBadge } from "../../components/Badge";
 import { EditedBadge } from "./components/EditedBadge";
 import { Modal } from "../../components/Modal";
@@ -23,6 +25,7 @@ import { ProposalPresentationTab } from "./components/ProposalPresentationTab";
 import { ProposalQuizTab } from "./components/ProposalQuizTab";
 import { ProposalFeedbackTab } from "./components/ProposalFeedbackTab";
 import { ProposalActivityTab } from "./components/ProposalActivityTab";
+import { proposalService } from "../../services/api/proposalService";
 
 interface ProposalDetailProps {
   proposalId: string;
@@ -45,7 +48,14 @@ export const ProposalDetail: FC<ProposalDetailProps> = ({ proposalId }) => {
     addToast,
   } = useAppStore();
 
-  const proposal = proposals.find((p) => p.id === proposalId) || proposals[0];
+  const cachedProposal = proposals.find((p) => p.id === proposalId);
+  const { data: fetchedProposal, isLoading } = useQuery({
+    queryKey: ["proposal", proposalId],
+    queryFn: () => proposalService.getProposalById(proposalId),
+    initialData: cachedProposal,
+    staleTime: 30_000,
+  });
+  const proposal = fetchedProposal;
 
   const isResearcher =
     proposal?.owner?.id === currentUser?.id ||
@@ -71,6 +81,16 @@ export const ProposalDetail: FC<ProposalDetailProps> = ({ proposalId }) => {
   const [adminResetNote, setAdminResetNote] = useState("");
 
   if (!proposal) {
+    if (isLoading) {
+      return (
+        <div className="w-full max-w-7xl mx-auto overflow-x-hidden space-y-6 sm:space-y-8">
+          <LoadingSkeleton count={1} />
+          <LoadingSkeleton type="row" count={1} />
+          <LoadingSkeleton type="grid" count={3} />
+        </div>
+      );
+    }
+
     return (
       <div className="p-8 text-center text-xs text-[var(--text-tertiary)] font-mono-data">
         Proposal record not found.

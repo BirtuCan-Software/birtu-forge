@@ -23,11 +23,20 @@ import { CategoryTaxonomy } from "./features/admin/CategoryTaxonomy";
 import { SystemAuditLogs } from "./features/admin/SystemAuditLogs";
 import { SettingsView } from "./features/settings/SettingsView";
 import { NotFoundView } from "./components/NotFoundView";
-
 import { LoginPage } from "./features/auth/LoginPage";
+import { Loader2 } from "lucide-react";
 
 export default function App() {
-  const { activeRoute, activeRole, proposals, presentations, quizzes, isAuthenticated } = useAppStore();
+  const { activeRoute, activeRole, isAuthenticated, isAuthLoading } = useAppStore();
+
+  if (isAuthLoading) {
+    return (
+      <div className="min-h-screen w-full bg-[#0B0D10] flex flex-col items-center justify-center gap-3 text-white">
+        <Loader2 className="h-8 w-8 text-[#FF6B1A] animate-spin" />
+        <span className="text-xs font-mono-data tracking-wider uppercase opacity-70">Opening your workspace...</span>
+      </div>
+    );
+  }
 
   if (!isAuthenticated) {
     return <LoginPage />;
@@ -49,20 +58,14 @@ export default function App() {
     if (activeRoute === "/proposals/new") return <ProposalCreate />;
     if (activeRoute.startsWith("/proposals/") && activeRoute.endsWith("/edit")) {
       const id = activeRoute.split("/")[2];
-      const proposal = proposals.find((p) => p.id === id);
-      if (!proposal) return { isNotFound: true, path: activeRoute };
       return <ProposalEdit proposalId={id} />;
     }
     if (activeRoute.startsWith("/proposals/") && activeRoute.endsWith("/review")) {
       const id = activeRoute.split("/")[2];
-      const proposal = proposals.find((p) => p.id === id);
-      if (!proposal) return { isNotFound: true, path: activeRoute };
       return <ProposalReview proposalId={id} />;
     }
     if (activeRoute.startsWith("/proposals/")) {
       const id = activeRoute.split("/")[2];
-      const proposal = proposals.find((p) => p.id === id);
-      if (!proposal) return { isNotFound: true, path: activeRoute };
       return <ProposalDetail proposalId={id} />;
     }
     if (activeRoute === "/proposals") return <ProposalList />;
@@ -74,8 +77,6 @@ export default function App() {
     if (activeRoute === "/presentations/new") return <SchedulePresentation />;
     if (activeRoute.startsWith("/presentations/")) {
       const id = activeRoute.split("/")[2];
-      const presentation = presentations.find((p) => p.id === id);
-      if (!presentation) return { isNotFound: true, path: activeRoute };
       return <PresentationDetail presentationId={id} />;
     }
     if (activeRoute === "/presentations") return <PresentationsView />;
@@ -84,8 +85,6 @@ export default function App() {
     if (activeRoute.startsWith("/assessments/quizzes/")) {
       const parts = activeRoute.split("/");
       const id = parts[3];
-      const quiz = quizzes.find((q) => q.id === id);
-      if (!quiz) return { isNotFound: true, path: activeRoute };
       const isResults = activeRoute.endsWith("/results");
       const isTake = activeRoute.endsWith("/take");
       const initialStep = isResults ? "results" : isTake ? "active" : "intro";

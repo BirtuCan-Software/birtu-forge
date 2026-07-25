@@ -4,7 +4,7 @@ import { Shield, Lock, Mail, ArrowRight, Loader2 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 
 export const LoginPage: FC = () => {
-  const { navigate, addToast, users, updateCurrentUser, setActiveRole } = useAppStore();
+  const { navigate, addToast, login } = useAppStore();
   
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -16,43 +16,23 @@ export const LoginPage: FC = () => {
     setIsSubmitting(true);
     setError(null);
 
-    // Simulate network latency for a premium feel
-    await new Promise((resolve) => setTimeout(resolve, 1200));
-
-    // Basic validation
     if (!email || !password) {
       setError("Please provide both email and password.");
       setIsSubmitting(false);
       return;
     }
 
-    // User routing logic
-    const normalizedEmail = email.toLowerCase();
-    const isAdmin = normalizedEmail === "admin@admin.com";
-    
-    // Check if user exists in seed data to preserve their existing profile if applicable
-    const existingUser = users.find((u) => u.email.toLowerCase() === normalizedEmail);
-
-    const targetUser = existingUser ? { 
-      ...existingUser, 
-      role: (isAdmin ? "admin" : "researcher") as any 
-    } : {
-      id: isAdmin ? "admin-session" : `user-${Date.now()}`,
-      name: isAdmin ? "System Administrator" : email.split("@")[0].charAt(0).toUpperCase() + email.split("@")[0].slice(1),
-      email: normalizedEmail,
-      role: (isAdmin ? "admin" : "researcher") as any,
-      avatar: `https://api.dicebear.com/7.x/avataaars/svg?seed=${normalizedEmail}`,
-      status: "active",
-      lastActive: new Date().toISOString(),
-      bio: "Automated session profile",
-      department: isAdmin ? "Governance" : "Field Research",
-      joinedDate: "2024-01-01"
-    };
-
-    updateCurrentUser(targetUser as any);
-    setActiveRole(targetUser.role);
-    addToast("success", `Welcome back, ${targetUser.name}`);
-    navigate("/dashboard");
+    try {
+      const user = await login(email.trim(), password);
+      addToast("success", `Welcome back, ${user.name}`);
+      navigate("/dashboard");
+    } catch (err: any) {
+      const msg = err.response?.data?.message || "Invalid email or password.";
+      setError(msg);
+      addToast("error", msg);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -75,10 +55,10 @@ export const LoginPage: FC = () => {
             <Shield className="h-8 w-8 text-white transition-transform duration-500 group-hover:scale-110" />
           </div>
           <h1 className="text-3xl font-bold tracking-tight text-[var(--text-primary)] mb-2 text-center">
-            Assessment Portal
+            BirtuForge Portal
           </h1>
           <p className="text-[var(--text-tertiary)] text-sm font-medium tracking-wide uppercase">
-            Management & Governance Framework
+            Secure Team Access
           </p>
         </div>
 
@@ -97,7 +77,7 @@ export const LoginPage: FC = () => {
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="user@assessment.com"
+                  placeholder="alex.rivera@birtucan.net or admin@admin.com"
                   className="w-full h-12 bg-[var(--surface-1)] border border-[var(--border-strong)] rounded-xl pl-11 pr-4 text-sm text-[var(--text-primary)] outline-none focus:ring-2 focus:ring-[var(--tangelo-500)]/20 focus:border-[var(--tangelo-500)] transition-all"
                   required
                 />
@@ -118,7 +98,7 @@ export const LoginPage: FC = () => {
                   type="password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
+                  placeholder="password"
                   className="w-full h-12 bg-[var(--surface-1)] border border-[var(--border-strong)] rounded-xl pl-11 pr-4 text-sm text-[var(--text-primary)] outline-none focus:ring-2 focus:ring-[var(--tangelo-500)]/20 focus:border-[var(--tangelo-500)] transition-all"
                   required
                 />
@@ -141,13 +121,13 @@ export const LoginPage: FC = () => {
             <button
               type="submit"
               disabled={isSubmitting}
-              className="w-full h-12 bg-[var(--tangelo-500)] hover:bg-[var(--tangelo-600)] text-white font-bold rounded-xl flex items-center justify-center gap-2 transition-all active:scale-[0.98] disabled:opacity-70 disabled:cursor-not-allowed shadow-lg shadow-[var(--tangelo-500)]/20"
+              className="w-full h-12 bg-[var(--tangelo-500)] hover:bg-[var(--tangelo-600)] text-white font-bold rounded-xl flex items-center justify-center gap-2 transition-all active:scale-[0.98] disabled:opacity-70 disabled:cursor-not-allowed shadow-lg shadow-[var(--tangelo-500)]/20 cursor-pointer"
             >
               {isSubmitting ? (
                 <Loader2 className="h-5 w-5 animate-spin" />
               ) : (
                 <>
-                  Sign In to Dashboard
+                  Sign In
                   <ArrowRight className="h-4 w-4" />
                 </>
               )}
@@ -155,17 +135,6 @@ export const LoginPage: FC = () => {
           </form>
         </div>
 
-        {/* Footer Info */}
-        <div className="mt-8 flex flex-col items-center gap-4">
-          <p className="text-[var(--text-tertiary)] text-[11px] text-center max-w-[280px] leading-relaxed">
-            Authorized personnel only. All access is logged and subject to monitoring.
-          </p>
-          <div className="h-px w-8 bg-[var(--border-subtle)]" />
-          <div className="flex gap-6">
-            <span className="text-[10px] font-mono-data text-[var(--text-tertiary)] uppercase tracking-wider">Production v2.4</span>
-            <span className="text-[10px] font-mono-data text-[var(--text-tertiary)] uppercase tracking-wider">Secure Access</span>
-          </div>
-        </div>
       </motion.div>
     </div>
   );

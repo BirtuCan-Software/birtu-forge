@@ -14,17 +14,18 @@ import {
   HelpCircle,
 } from "lucide-react";
 import { useAppStore } from "../../stores/useAppStore";
+import { LoadingSkeleton } from "../../components/LoadingSkeleton";
 import { CategoryScore, TechnicalCategory } from "../../types";
 import { formatScore, ensure16Categories, getCategoryCode } from "../../utils/format";
 
 export const PersonalCompetency: FC = () => {
-  const { currentUser, competencyRecords, navigate, proposals, quizzes } = useAppStore();
+  const { currentUser, competencyRecords, isRouteDataLoading, navigate, proposals, quizzes } = useAppStore();
 
   const rawRecord = competencyRecords[currentUser.id];
   const categories = useMemo(() => ensure16Categories(rawRecord?.categories), [rawRecord]);
 
   const overallScore = useMemo(() => {
-    if (!categories || categories.length === 0) return 82.5;
+    if (!categories || categories.length === 0) return 0;
     const sum = categories.reduce((acc, c) => acc + c.score, 0);
     return Number((sum / categories.length).toFixed(1));
   }, [categories]);
@@ -54,6 +55,27 @@ export const PersonalCompetency: FC = () => {
   // Related proposals for selected category
   const categoryProposals = proposals.filter((p) => p.category === selectedCategory?.category);
   const categoryQuizzes = quizzes.filter((q) => q.category === selectedCategory?.category);
+
+  if (isRouteDataLoading) {
+    return (
+      <div className="space-y-8">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--border-subtle)] pb-6">
+          <div className="space-y-3 w-full max-w-2xl animate-pulse">
+            <div className="h-3 bg-[var(--surface-2)] rounded w-64" />
+            <div className="h-8 bg-[var(--surface-2)] rounded w-full" />
+            <div className="h-3 bg-[var(--surface-2)] rounded w-3/4" />
+          </div>
+        </div>
+        <LoadingSkeleton type="row" count={1} />
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+          <div className="lg:col-span-2">
+            <LoadingSkeleton type="grid" count={6} />
+          </div>
+          <LoadingSkeleton count={1} />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-8">

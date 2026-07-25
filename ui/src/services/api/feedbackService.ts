@@ -1,47 +1,28 @@
-import { delay } from "./client";
-import { db } from "../../lib/db";
+import { apiClient } from "./client";
 import { PeerFeedback } from "../../types";
 
 export const feedbackService = {
-  async getPeerFeedbacks(): Promise<PeerFeedback[]> {
-    await delay();
-    return db.getPeerFeedbacks();
+  // 1. Fetch Peer Feedback Reviews
+  async getPeerFeedbacks(params: { presentationId?: string; proposalId?: string; userId?: string } = {}): Promise<PeerFeedback[]> {
+    const response = await apiClient.get<PeerFeedback[]>("/peer-feedbacks", { params });
+    return response.data;
   },
 
+  // 2. Submit Peer Feedback
   async submitPeerFeedback(feedbackData: Omit<PeerFeedback, "id" | "createdAt">): Promise<PeerFeedback> {
-    await delay();
-    const feedbacks = db.getPeerFeedbacks();
-    const newFeedback: PeerFeedback = {
-      ...feedbackData,
-      id: `fb_${Date.now()}`,
-      createdAt: new Date().toISOString(),
-    };
-
-    const updated = [newFeedback, ...feedbacks];
-    db.savePeerFeedbacks(updated);
-    return newFeedback;
+    const response = await apiClient.post<PeerFeedback>("/peer-feedbacks", feedbackData);
+    return response.data;
   },
 
+  // 3. Update Peer Feedback
   async updatePeerFeedback(feedbackId: string, updates: Partial<PeerFeedback>): Promise<PeerFeedback> {
-    await delay();
-    const feedbacks = db.getPeerFeedbacks();
-    const index = feedbacks.findIndex((f) => f.id === feedbackId);
-    if (index === -1) throw new Error("Feedback not found");
-
-    const updated = {
-      ...feedbacks[index],
-      ...updates,
-      updatedAt: new Date().toISOString(),
-    };
-    feedbacks[index] = updated;
-    db.savePeerFeedbacks(feedbacks);
-    return updated;
+    const response = await apiClient.put<PeerFeedback>(`/peer-feedbacks/${feedbackId}`, updates);
+    return response.data;
   },
 
-  async deletePeerFeedback(feedbackId: string): Promise<void> {
-    await delay();
-    const feedbacks = db.getPeerFeedbacks();
-    const filtered = feedbacks.filter((f) => f.id !== feedbackId);
-    db.savePeerFeedbacks(filtered);
+  // 4. Delete Peer Feedback
+  async deletePeerFeedback(feedbackId: string): Promise<{ message: string }> {
+    const response = await apiClient.delete<{ message: string }>(`/peer-feedbacks/${feedbackId}`);
+    return response.data;
   },
 };

@@ -50,8 +50,8 @@ export const NotFoundView: FC<NotFoundViewProps> = ({ path }) => {
 
   if (activeRole === "admin") {
     quickLinks.push({
-      title: "User Account Governance",
-      desc: "Manage user roles, credentials, and access control.",
+      title: "User Accounts",
+      desc: "Manage team roles and account access.",
       route: "/admin/users",
       icon: Shield,
     });
@@ -70,7 +70,7 @@ export const NotFoundView: FC<NotFoundViewProps> = ({ path }) => {
           </div>
           <div>
             <span className="font-extrabold text-sm tracking-tight text-[var(--text-primary)] block">
-              Birtucan Platform
+              BirtuForge
             </span>
             <span className="font-mono-data text-[10px] text-[var(--text-tertiary)] block">
               SYSTEM DISPATCH 404
@@ -174,7 +174,7 @@ export const NotFoundView: FC<NotFoundViewProps> = ({ path }) => {
 
       {/* Footer */}
       <div className="w-full max-w-5xl mx-auto text-center text-xs text-[var(--text-tertiary)] font-mono-data z-10">
-        © 2026 Birtucan Software • Internal Research Infrastructure
+        © 2026 BirtuForge
       </div>
     </div>
   );

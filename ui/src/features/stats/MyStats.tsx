@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { useAppStore } from "../../stores/useAppStore";
 import { MetricCard } from "../../components/MetricCard";
+import { LoadingSkeleton } from "../../components/LoadingSkeleton";
 import { formatPercent, formatScore, formatDate } from "../../utils/format";
 import { SAMPLE_USERS } from "../../constants";
 import { ExportJsonModal } from "./ExportJsonModal";
@@ -38,6 +39,7 @@ export const MyStats: FC<MyStatsProps> = ({ userId }) => {
     quizSubmissions,
     peerFeedbacks,
     competencyRecords,
+    isRouteDataLoading,
     navigate,
     activeRole,
     addToast,
@@ -52,7 +54,7 @@ export const MyStats: FC<MyStatsProps> = ({ userId }) => {
 
   const userProposals = proposals.filter((p) => p.owner?.id === user?.id);
   const competency = (user?.id ? competencyRecords[user.id] : null) || {
-    overallScore: 82.5,
+    overallScore: 0,
     categories: [],
   };
 
@@ -83,6 +85,22 @@ export const MyStats: FC<MyStatsProps> = ({ userId }) => {
     developing: userFeedbacks.filter((f) => f.masteryRating === "developing").length,
     needs_work: userFeedbacks.filter((f) => f.masteryRating === "needs_work").length,
   };
+
+  if (isRouteDataLoading) {
+    return (
+      <div className="space-y-6">
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-[var(--border-subtle)] pb-4">
+          <div className="space-y-3 w-full max-w-xl animate-pulse">
+            <div className="h-6 bg-[var(--surface-2)] rounded w-72" />
+            <div className="h-3 bg-[var(--surface-2)] rounded w-full" />
+          </div>
+        </div>
+        <LoadingSkeleton count={1} />
+        <LoadingSkeleton type="metric" count={4} />
+        <LoadingSkeleton type="grid" count={3} />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">

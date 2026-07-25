@@ -1,8 +1,11 @@
 import { FC, useState, useEffect } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { GraduationCap, Clock, CheckCircle2, XCircle, Award, ArrowLeft, ArrowRight, AlertCircle, Loader2 } from "lucide-react";
 import { useAppStore } from "../../stores/useAppStore";
+import { LoadingSkeleton } from "../../components/LoadingSkeleton";
 import { QuizSubmission } from "../../types";
 import { db } from "../../lib/db";
+import { quizService } from "../../services/api/quizService";
 
 interface QuizTakingProps {
   quizId: string;
@@ -12,7 +15,13 @@ interface QuizTakingProps {
 export const QuizTaking: FC<QuizTakingProps> = ({ quizId, initialStep }) => {
   const { quizzes, submitQuiz, navigate, presentations, proposals, addToast } = useAppStore();
 
-  const quiz = quizzes.find((q) => q.id === quizId);
+  const cachedQuiz = quizzes.find((q) => q.id === quizId);
+  const { data: quiz, isLoading } = useQuery({
+    queryKey: ["quiz", quizId],
+    queryFn: () => quizService.getQuizById(quizId),
+    initialData: cachedQuiz,
+    staleTime: 30_000,
+  });
 
   // Find associated proposal ID
   const pres = quiz ? presentations.find((p) => p.id === quiz.presentationId) : undefined;
@@ -68,6 +77,15 @@ export const QuizTaking: FC<QuizTakingProps> = ({ quizId, initialStep }) => {
   }, [step]);
 
   if (!quiz) {
+    if (isLoading) {
+      return (
+        <div className="max-w-3xl mx-auto space-y-4">
+          <LoadingSkeleton count={1} />
+          <LoadingSkeleton type="metric" count={3} />
+        </div>
+      );
+    }
+
     return (
       <div className="max-w-md mx-auto rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-1)] p-8 text-center space-y-4">
         <div className="h-12 w-12 rounded-full bg-red-500/10 text-red-500 flex items-center justify-center mx-auto">

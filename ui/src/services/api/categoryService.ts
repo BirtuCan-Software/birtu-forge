@@ -1,9 +1,17 @@
-import { delay } from "./client";
-import { MOCK_TAXONOMY, CategoryTaxonomyItem } from "../../data/mock/categories";
+import { apiClient } from "./client";
+import { TechnicalCategory } from "../../types";
+
+interface CategoryTaxonomyItem {
+  category: TechnicalCategory;
+  code: string;
+  description: string;
+  enforcementPolicy: string;
+  activeProposalsCount: number;
+}
 
 export const categoryService = {
   async getCategoryTaxonomy(): Promise<CategoryTaxonomyItem[]> {
-    await delay();
-    return MOCK_TAXONOMY;
+    const response = await apiClient.get<CategoryTaxonomyItem[]>("/competency/taxonomy");
+    return response.data;
   },
 };

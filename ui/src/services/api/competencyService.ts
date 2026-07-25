@@ -1,31 +1,20 @@
-import { delay } from "./client";
-import { db } from "../../lib/db";
-import { CompetencyRecord } from "../../types";
-import { MOCK_ORG_METRICS, OrgMetrics } from "../../data/mock/metrics";
+import { apiClient } from "./client";
+import { CompetencyRecord, OrgMetrics } from "../../types";
 
 export const competencyService = {
-  async getCompetencyRecords(): Promise<Record<string, CompetencyRecord>> {
-    await delay();
-    return db.getCompetencyRecords();
-  },
-
-  async getCompetencyRecordByUserId(userId: string): Promise<CompetencyRecord | null> {
-    await delay();
-    const records = db.getCompetencyRecords();
-    return records[userId] || null;
+  async getPersonalCompetency(userId?: string): Promise<CompetencyRecord> {
+    const url = userId ? `/competency/users/${userId}` : "/competency/me";
+    const response = await apiClient.get<CompetencyRecord>(url);
+    return response.data;
   },
 
   async getOrgMetrics(): Promise<OrgMetrics> {
-    await delay();
-    const proposals = db.getProposals();
-    const presentations = db.getPresentations();
-    const overdueCount = proposals.filter((p) => p.status === "overdue").length;
+    const response = await apiClient.get<OrgMetrics>("/competency/org-metrics");
+    return response.data;
+  },
 
-    return {
-      ...MOCK_ORG_METRICS,
-      activeResearchTopicsCount: proposals.length,
-      upcomingShowcaseSlotsCount: presentations.filter((p) => p.status === "scheduled").length,
-      overdueResearchCount: overdueCount,
-    };
+  async getCompetencyRecords(): Promise<Record<string, CompetencyRecord>> {
+    const res = await this.getPersonalCompetency();
+    return { [res.userId]: res };
   },
 };

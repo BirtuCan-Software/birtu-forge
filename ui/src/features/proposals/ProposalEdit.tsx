@@ -1,18 +1,27 @@
 import { FC, useState, useEffect, FormEvent } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Save, ArrowLeft, Plus, Trash2, AlertCircle, CheckSquare, Loader2, Sparkles } from "lucide-react";
 import { useAppStore } from "../../stores/useAppStore";
+import { LoadingSkeleton } from "../../components/LoadingSkeleton";
 import { TechnicalCategory, Difficulty, DeliverableType, ResourceItem, Deliverable } from "../../types";
 import { TECHNICAL_CATEGORIES } from "../../constants";
 import { EditedBadge } from "./components/EditedBadge";
+import { proposalService } from "../../services/api/proposalService";
 
 interface ProposalEditProps {
   proposalId: string;
 }
 
 export const ProposalEdit: FC<ProposalEditProps> = ({ proposalId }) => {
-  const { proposals, updateProposal, navigate, addToast, users, activeRole, currentUser } = useAppStore();
+  const { proposals, updateProposal, navigate, addToast, users, isRouteDataLoading, activeRole, currentUser } = useAppStore();
 
-  const proposal = proposals.find((p) => p.id === proposalId);
+  const cachedProposal = proposals.find((p) => p.id === proposalId);
+  const { data: proposal, isLoading } = useQuery({
+    queryKey: ["proposal", proposalId],
+    queryFn: () => proposalService.getProposalById(proposalId),
+    initialData: cachedProposal,
+    staleTime: 30_000,
+  });
 
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState<TechnicalCategory>("Engineering");
@@ -85,6 +94,16 @@ export const ProposalEdit: FC<ProposalEditProps> = ({ proposalId }) => {
   }, [proposal]);
 
   if (!proposal) {
+    if (isLoading) {
+      return (
+        <div className="w-full max-w-5xl mx-auto space-y-6">
+          <LoadingSkeleton count={1} />
+          <LoadingSkeleton type="grid" count={3} />
+          <LoadingSkeleton count={2} />
+        </div>
+      );
+    }
+
     return (
       <div className="p-8 text-center space-y-4 max-w-md mx-auto">
         <p className="text-xs text-[var(--text-tertiary)] font-mono-data">Proposal not found.</p>
@@ -419,17 +438,21 @@ export const ProposalEdit: FC<ProposalEditProps> = ({ proposalId }) => {
 
             <div className="space-y-1">
               <label className="text-xs font-bold text-[var(--text-primary)]">Assigned Peer Reviewer</label>
-              <select
-                value={selectedReviewerId}
-                onChange={(e) => setSelectedReviewerId(e.target.value)}
-                className="w-full bg-[var(--surface-2)] border border-[var(--border-subtle)] focus:border-[var(--tangelo-500)] rounded-xl p-2.5 text-xs text-[var(--text-primary)] outline-none"
-              >
-                {reviewers.map((rev) => (
-                  <option key={rev.id} value={rev.id}>
-                    {rev.name} ({rev.title})
-                  </option>
-                ))}
-              </select>
+              {isRouteDataLoading ? (
+                <LoadingSkeleton type="row" count={1} />
+              ) : (
+                <select
+                  value={selectedReviewerId}
+                  onChange={(e) => setSelectedReviewerId(e.target.value)}
+                  className="w-full bg-[var(--surface-2)] border border-[var(--border-subtle)] focus:border-[var(--tangelo-500)] rounded-xl p-2.5 text-xs text-[var(--text-primary)] outline-none"
+                >
+                  {reviewers.map((rev) => (
+                    <option key={rev.id} value={rev.id}>
+                      {rev.name} ({rev.title})
+                    </option>
+                  ))}
+                </select>
+              )}
             </div>
           </div>
         </div>

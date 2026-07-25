@@ -68,6 +68,7 @@ export const AppShell: FC<AppShellProps> = ({ children }) => {
     personalization,
     updatePersonalization,
     presentations,
+    proposals,
   } = useAppStore();
 
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -121,10 +122,11 @@ export const AppShell: FC<AppShellProps> = ({ children }) => {
   }, [isCommandPaletteOpen]);
 
   const hasLivePresentation = (presentations || []).some((p) => p.status === "live");
+  const proposalCount = (proposals || []).length;
 
   const navItems = [
     { label: "Dashboard", route: "/dashboard", icon: LayoutDashboard },
-    { label: "Proposals", route: "/proposals", icon: FileText, badge: "3" },
+    { label: "Proposals", route: "/proposals", icon: FileText, badge: proposalCount > 0 ? String(proposalCount) : undefined },
     {
       label: "Presentations",
       route: "/presentations",
@@ -291,7 +293,7 @@ export const AppShell: FC<AppShellProps> = ({ children }) => {
             <button
               onClick={() => {
                 logout();
-                addToast("success", "Logged out successfully (session reset).");
+                addToast("success", "Logged out successfully.");
               }}
               className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-medium text-red-400 hover:bg-red-500/10 hover:text-red-300 transition-colors ${
                 sidebarCollapsed ? "justify-center" : ""
@@ -581,7 +583,7 @@ export const AppShell: FC<AppShellProps> = ({ children }) => {
                       onClick={() => {
                         setAvatarMenuOpen(false);
                         logout();
-                        addToast("success", "Logged out successfully (session reset).");
+                        addToast("success", "Logged out successfully.");
                       }}
                       className="w-full text-left px-3 py-1.5 text-xs text-red-400 hover:bg-red-500/10 hover:text-red-300 rounded-md flex items-center gap-2 transition-colors"
                     >

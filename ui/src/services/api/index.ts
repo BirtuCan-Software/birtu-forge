@@ -1,4 +1,5 @@
 export * from "./client";
+export * from "./authService";
 export * from "./proposalService";
 export * from "./presentationService";
 export * from "./quizService";

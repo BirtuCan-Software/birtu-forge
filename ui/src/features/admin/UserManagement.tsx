@@ -233,10 +233,10 @@ export const UserManagement: FC = () => {
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-[var(--text-primary)] flex items-center gap-2">
             <Users className="h-6 w-6 text-[var(--tangelo-500)]" />
-            User Accounts & Authentication Governance
+            User Accounts
           </h1>
           <p className="text-xs text-[var(--text-secondary)] mt-1">
-            Complete management, creation, authorization level adjustments, and account governance.
+            Manage team access, roles, and profile details.
           </p>
         </div>
         <button
@@ -426,7 +426,7 @@ export const UserManagement: FC = () => {
                 <thead className="bg-[var(--surface-2)] border-b border-[var(--border-subtle)] font-mono-data text-[var(--text-tertiary)] uppercase">
                   <tr>
                     <th className="p-4">User Details</th>
-                    <th className="p-4">Authorization Role</th>
+                    <th className="p-4">Role</th>
                     <th className="p-4">Professional Title</th>
                     <th className="p-4 text-right">Administrative Actions</th>
                   </tr>
@@ -553,7 +553,7 @@ export const UserManagement: FC = () => {
                   className="inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 text-[10px] font-bold border border-dashed border-[var(--tangelo-500)]/30 text-[var(--tangelo-500)] hover:bg-[var(--tangelo-500)]/5 transition-colors"
                 >
                   <Sparkles className="h-3 w-3" />
-                  Random AI Avatar
+                  Random Avatar
                 </button>
               </div>
             </div>
@@ -587,9 +587,9 @@ export const UserManagement: FC = () => {
               </div>
             </div>
 
-            {/* Authorization Level */}
+            {/* Role */}
             <div className="space-y-1.5">
-              <label className="text-xs font-bold text-[var(--text-secondary)]">Authorization Governance Role</label>
+              <label className="text-xs font-bold text-[var(--text-secondary)]">Role</label>
               <select
                 name="role"
                 value={formData.role}
@@ -671,7 +671,7 @@ export const UserManagement: FC = () => {
                   className="inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 text-[10px] font-bold border border-dashed border-[var(--tangelo-500)]/30 text-[var(--tangelo-500)] hover:bg-[var(--tangelo-500)]/5 transition-colors"
                 >
                   <Sparkles className="h-3 w-3" />
-                  Random AI Avatar
+                  Random Avatar
                 </button>
               </div>
             </div>
@@ -703,9 +703,9 @@ export const UserManagement: FC = () => {
               </div>
             </div>
 
-            {/* Authorization Level */}
+            {/* Role */}
             <div className="space-y-1.5">
-              <label className="text-xs font-bold text-[var(--text-secondary)]">Authorization Governance Role</label>
+              <label className="text-xs font-bold text-[var(--text-secondary)]">Role</label>
               <select
                 name="role"
                 value={formData.role}
