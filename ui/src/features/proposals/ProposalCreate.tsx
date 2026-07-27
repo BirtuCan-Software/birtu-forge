@@ -1,9 +1,44 @@
 import { FC, useEffect, useState } from "react";
-import { Save, Send, Plus, Trash2, AlertCircle, CheckSquare, ArrowLeft, Sparkles, HelpCircle, Wand2, RotateCcw, Loader2 } from "lucide-react";
+import { Save, Send, Plus, Trash2, AlertCircle, CheckSquare, ArrowLeft, Sparkles, HelpCircle, Wand2, RotateCcw, Loader2, Clipboard } from "lucide-react";
 import { useAppStore } from "../../stores/useAppStore";
 import { LoadingSkeleton } from "../../components/LoadingSkeleton";
 import { TechnicalCategory, Difficulty, DeliverableType, ResourceItem, Deliverable } from "../../types";
 import { TECHNICAL_CATEGORIES } from "../../constants";
+
+const DIFFICULTIES: Difficulty[] = ["introductory", "intermediate", "advanced", "expert"];
+const DELIVERABLE_TYPES: DeliverableType[] = [
+  "presentation_slides",
+  "written_document",
+  "code_repository",
+  "working_prototype",
+  "cheat_sheet",
+  "performance_benchmark",
+];
+
+const PROPOSAL_JSON_PROMPT = `Format this technical research proposal idea as ONLY valid JSON using this exact shape:
+{
+  "title": "160 characters or less",
+  "category": "Engineering",
+  "difficulty": "intermediate",
+  "tags": ["Performance", "Caching"],
+  "problemStatement": "Clear problem or research goal",
+  "expectedOutcomes": ["Outcome one", "Outcome two"],
+  "scope": "What is included",
+  "outOfScope": "What is excluded",
+  "timeEstimate": "20 hours",
+  "targetCompletionDate": "2026-09-30",
+  "presentationDurationMinutes": 30,
+  "deliverables": [
+    { "title": "Presentation Slides", "type": "presentation_slides", "requirement": "mandatory" },
+    { "title": "Written Report", "type": "written_document", "requirement": "mandatory" }
+  ]
+}
+
+Allowed category values: ${TECHNICAL_CATEGORIES.join(", ")}.
+Allowed difficulty values: introductory, intermediate, advanced, expert.
+Allowed deliverable type values: presentation_slides, written_document, code_repository, working_prototype, cheat_sheet, performance_benchmark.
+Allowed requirement values: mandatory, optional.
+Return JSON only.`;
 
 export const ProposalCreate: FC = () => {
   const { currentUser, createProposal, submitProposal, navigate, addToast, users, isRouteDataLoading, startProposalTour } = useAppStore();
@@ -42,6 +77,7 @@ export const ProposalCreate: FC = () => {
   const [showSubmitConfirm, setShowSubmitConfirm] = useState(false);
   const [isAutoFilled, setIsAutoFilled] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [jsonInput, setJsonInput] = useState("");
 
   const handleAddResource = () => {
     setResources([...resources, { title: "", url: "", type: "doc" }]);
@@ -87,6 +123,59 @@ export const ProposalCreate: FC = () => {
     setPolicyConfirmed(true);
     setIsAutoFilled(true);
     addToast("info", "Sample proposal auto-filled! Review fields and click Submit for Review.");
+  };
+
+  const handleCopyJsonPrompt = async () => {
+    await navigator.clipboard.writeText(PROPOSAL_JSON_PROMPT);
+    addToast("success", "JSON prompt copied.");
+  };
+
+  const handleParseJson = () => {
+    let data: any;
+    try {
+      data = JSON.parse(jsonInput);
+    } catch {
+      addToast("error", "Paste valid JSON before parsing.");
+      return;
+    }
+
+    if (!data || typeof data !== "object" || Array.isArray(data)) {
+      addToast("error", "Proposal JSON must be an object.");
+      return;
+    }
+    if (data.category && !TECHNICAL_CATEGORIES.includes(data.category)) {
+      addToast("error", "JSON category must match one of the allowed categories.");
+      return;
+    }
+    if (data.difficulty && !DIFFICULTIES.includes(data.difficulty)) {
+      addToast("error", "JSON difficulty must be introductory, intermediate, advanced, or expert.");
+      return;
+    }
+
+    const parsedDeliverables = Array.isArray(data.deliverables)
+      ? data.deliverables
+          .filter((d: any) => d?.title)
+          .map((d: any) => ({
+            title: String(d.title),
+            type: DELIVERABLE_TYPES.includes(d.type) ? d.type : "written_document",
+            requirement: d.requirement === "optional" ? "optional" : "mandatory",
+          }))
+      : [];
+
+    if (data.title !== undefined) setTitle(String(data.title).slice(0, 160));
+    if (data.category) setCategory(data.category);
+    if (data.difficulty) setDifficulty(data.difficulty);
+    if (data.tags !== undefined) setTagInput(Array.isArray(data.tags) ? data.tags.map(String).join(", ") : String(data.tags));
+    if (data.problemStatement !== undefined) setProblemStatement(String(data.problemStatement));
+    if (data.expectedOutcomes !== undefined) setOutcomes(Array.isArray(data.expectedOutcomes) ? data.expectedOutcomes.map(String).join("\n") : String(data.expectedOutcomes));
+    if (data.scope !== undefined) setScope(String(data.scope));
+    if (data.outOfScope !== undefined) setOutOfScope(String(data.outOfScope));
+    if (data.timeEstimate !== undefined) setTimeEstimate(String(data.timeEstimate));
+    if (data.targetCompletionDate !== undefined) setTargetCompletionDate(String(data.targetCompletionDate));
+    if (data.presentationDurationMinutes !== undefined) setPresentationDurationMinutes(Number(data.presentationDurationMinutes) || 30);
+    if (parsedDeliverables.length) setDeliverables(parsedDeliverables);
+    setIsAutoFilled(true);
+    addToast("success", "Proposal JSON parsed into the form.");
   };
 
   const handleResetForm = () => {
@@ -274,6 +363,40 @@ export const ProposalCreate: FC = () => {
               Auto-fill Sample
             </button>
           )}
+        </div>
+      </div>
+
+      <div className="bg-[var(--surface-1)] border border-[var(--border-subtle)] rounded-xl p-3.5 sm:p-4 space-y-3 shadow-xs">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h2 className="text-xs font-bold text-[var(--text-primary)]">Fill from JSON</h2>
+            <p className="text-[11px] text-[var(--text-secondary)]">Copy the prompt, generate JSON, paste it here, then parse.</p>
+          </div>
+          <button
+            type="button"
+            onClick={handleCopyJsonPrompt}
+            className="px-3 py-1.5 rounded-lg bg-[var(--surface-2)] hover:bg-[var(--surface-3)] border border-[var(--border-strong)] text-xs font-semibold text-[var(--text-primary)] transition-colors cursor-pointer flex items-center justify-center gap-1.5"
+          >
+            <Clipboard className="h-3.5 w-3.5 text-[var(--tangelo-500)]" />
+            Copy JSON Prompt
+          </button>
+        </div>
+
+        <div className="flex flex-col sm:flex-row gap-2">
+          <textarea
+            value={jsonInput}
+            onChange={(e) => setJsonInput(e.target.value)}
+            rows={4}
+            placeholder='{"title":"...","category":"Engineering","difficulty":"intermediate"}'
+            className="w-full rounded-lg bg-[var(--surface-2)] border border-[var(--border-strong)] focus:border-[var(--tangelo-500)] p-3 text-xs text-[var(--text-primary)] outline-none font-mono-data"
+          />
+          <button
+            type="button"
+            onClick={handleParseJson}
+            className="sm:w-28 px-4 py-2 rounded-lg bg-[var(--tangelo-500)] hover:bg-[var(--tangelo-600)] text-xs font-bold text-[var(--text-on-tangelo)] transition-colors cursor-pointer"
+          >
+            Parse
+          </button>
         </div>
       </div>
 
