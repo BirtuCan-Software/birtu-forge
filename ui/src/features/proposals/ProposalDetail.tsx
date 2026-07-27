@@ -132,7 +132,6 @@ export const ProposalDetail: FC<ProposalDetailProps> = ({ proposalId }) => {
       return;
     }
     requestDeleteProposal(proposal.id, deleteReqReason.trim());
-    addToast("success", "Deletion request submitted for administrative review.");
     setDeleteReqModalOpen(false);
     setDeleteReqReason("");
   };
@@ -186,7 +185,6 @@ export const ProposalDetail: FC<ProposalDetailProps> = ({ proposalId }) => {
                 <button
                   onClick={() => {
                     approveDeleteProposal(proposal.id);
-                    addToast("info", "Proposal deletion approved.");
                     navigate("/proposals");
                   }}
                   className="py-1 px-3 rounded-lg bg-red-500 text-white font-bold hover:bg-red-600 transition-all cursor-pointer"
@@ -196,7 +194,6 @@ export const ProposalDetail: FC<ProposalDetailProps> = ({ proposalId }) => {
                 <button
                   onClick={() => {
                     rejectDeleteProposal(proposal.id);
-                    addToast("info", "Proposal deletion request rejected.");
                   }}
                   className="py-1 px-3 rounded-lg bg-[var(--surface-2)] text-[var(--text-primary)] font-bold hover:bg-[var(--surface-3)] transition-all cursor-pointer"
                 >

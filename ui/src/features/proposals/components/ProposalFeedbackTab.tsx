@@ -64,7 +64,6 @@ export const ProposalFeedbackTab: FC<ProposalFeedbackTabProps> = ({
       keyTakeaways: fbTopics.trim() ? fbTopics.split(",").map((s) => s.trim()) : [],
     });
 
-    addToast("success", "Peer evaluation submitted.");
     setAddFeedbackModalOpen(false);
     setFbClear("");
     setFbGrowth("");
@@ -81,14 +80,12 @@ export const ProposalFeedbackTab: FC<ProposalFeedbackTabProps> = ({
       keyTakeaways: editFbTopics.trim() ? editFbTopics.split(",").map((s) => s.trim()) : [],
     });
 
-    addToast("success", "Evaluation updated.");
     setEditingFeedback(null);
   };
 
   const handleDeleteFeedbackClick = (fbId: string) => {
     if (confirm("Delete this evaluation entry?")) {
       deletePeerFeedback(fbId);
-      addToast("success", "Evaluation deleted.");
     }
   };
 

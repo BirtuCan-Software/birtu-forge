@@ -160,8 +160,6 @@ interface AppStoreContextType {
   logout: () => Promise<void>;
 }
 
-// Initial seed data extracted to /src/data/mock
-
 const AppStoreContext = createContext<AppStoreContextType | null>(null);
 
 export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
@@ -519,7 +517,11 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
   const [isCreateQuizOpen, setCreateQuizOpen] = useState(false);
 
   useEffect(() => {
-    if (!isNotificationDrawerOpen || !isAuthenticated) return;
+    if (!isAuthenticated) {
+      setNotifications([]);
+      return;
+    }
+
     queryClient.fetchQuery({
       queryKey: ["notifications"],
       queryFn: () => notificationService.getNotifications(),

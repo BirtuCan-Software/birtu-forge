@@ -369,7 +369,6 @@ export const ProposalQuizModal: FC<ProposalQuizModalProps> = ({
 
       if (isEditMode && existingQuiz) {
         updateQuiz(existingQuiz.id, payload);
-        addToast("success", `Quiz "${title}" updated successfully.`);
       } else {
         const newQuiz = {
           ...payload,
@@ -383,7 +382,6 @@ export const ProposalQuizModal: FC<ProposalQuizModalProps> = ({
         } as Quiz;
         createQuiz(newQuiz);
         finalQuizId = newQuiz.id;
-        addToast("success", `New draft quiz "${title}" created successfully.`);
       }
 
       onClose();
@@ -391,8 +389,6 @@ export const ProposalQuizModal: FC<ProposalQuizModalProps> = ({
       if (takeImmediately && finalQuizId) {
         navigate(`/assessments/quizzes/${finalQuizId}/take`);
       }
-    } catch (err: any) {
-      addToast("error", `Submission failed: ${err.message || "Unknown error"}`);
     } finally {
       setIsPending(false);
     }

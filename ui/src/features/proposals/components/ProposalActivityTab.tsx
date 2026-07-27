@@ -48,7 +48,6 @@ export const ProposalActivityTab: FC<ProposalActivityTabProps> = ({ proposal, is
       auditHistory: [newLog, ...(proposal.auditHistory || [])],
     });
 
-    addToast("success", "Activity log added successfully.");
     setAddModalOpen(false);
     setActNote("");
   };
@@ -72,7 +71,6 @@ export const ProposalActivityTab: FC<ProposalActivityTabProps> = ({ proposal, is
     });
 
     updateProposal(proposal.id, { auditHistory: updatedHistory });
-    addToast("success", "Activity log updated.");
     setEditingLog(null);
   };
 
@@ -80,7 +78,6 @@ export const ProposalActivityTab: FC<ProposalActivityTabProps> = ({ proposal, is
     if (confirm("Are you sure you want to remove this log entry?")) {
       const updatedHistory = (proposal.auditHistory || []).filter((item) => item.id !== id);
       updateProposal(proposal.id, { auditHistory: updatedHistory });
-      addToast("success", "Activity log deleted.");
     }
   };
 

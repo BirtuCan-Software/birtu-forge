@@ -49,10 +49,7 @@ export const SchedulePresentation: FC = () => {
         capacity,
       });
 
-      addToast("success", "Showcase presentation scheduled successfully!");
       navigate(`/presentations/${pres.id}`);
-    } catch (err) {
-      addToast("error", "Failed to schedule presentation.");
     } finally {
       setIsSubmitting(false);
     }

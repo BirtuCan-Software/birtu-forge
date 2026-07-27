@@ -113,7 +113,6 @@ export const ProposalDeliverablesTab: FC<ProposalDeliverablesTabProps> = ({
       status: "not_started",
     });
 
-    addToast("success", "Deliverable milestone added.");
     setAddDeliverableModalOpen(false);
     setDelTitle("");
     setDelDesc("");
@@ -130,14 +129,12 @@ export const ProposalDeliverablesTab: FC<ProposalDeliverablesTabProps> = ({
       status: editDelStatus,
     });
 
-    addToast("success", "Deliverable updated.");
     setEditingDeliverable(null);
   };
 
   const handleDeleteDeliverableClick = (delId: string) => {
     if (confirm("Are you sure you want to remove this deliverable milestone?")) {
       deleteDeliverable(proposal.id, delId);
-      addToast("success", "Deliverable removed.");
     }
   };
 
@@ -160,7 +157,6 @@ export const ProposalDeliverablesTab: FC<ProposalDeliverablesTabProps> = ({
     }
 
     submitDeliverableArtifact(proposal.id, selectedDeliverableId, finalPayloadUrl, artifactNotes);
-    addToast("success", "Artifact submitted successfully.");
     setSelectedDeliverableId(null);
     setArtifactUrl("");
     setArtifactNotes("");

@@ -171,7 +171,6 @@ export const ProposalQuizTab: FC<ProposalQuizTabProps> = ({
                         <button
                           onClick={() => {
                             publishQuiz(activeQuiz.id);
-                            addToast("success", "Quiz published!");
                           }}
                           className="inline-flex items-center gap-1.5 py-2 px-3.5 rounded-xl bg-emerald-500 text-white text-xs font-bold hover:bg-emerald-600 transition-all cursor-pointer shadow"
                         >
@@ -317,7 +316,6 @@ export const ProposalQuizTab: FC<ProposalQuizTabProps> = ({
               onClick={() => {
                 if (quizToDeleteId) {
                   deleteQuiz(quizToDeleteId);
-                  addToast("success", "Quiz deleted successfully.");
                   if (activeQuizId === quizToDeleteId) {
                     setActiveQuizId(null);
                   }
@@ -334,4 +332,3 @@ export const ProposalQuizTab: FC<ProposalQuizTabProps> = ({
     </div>
   );
 };
-

@@ -25,7 +25,6 @@ import { ViewModeToggle, getDefaultViewMode, ViewMode } from "../../components/V
 
 export const UserManagement: FC = () => {
   const { 
-    users, 
     currentUser, 
     createUser, 
     updateUser, 
@@ -46,8 +45,15 @@ export const UserManagement: FC = () => {
     roleFilter,
     searchTerm,
   });
+  const { data: allUsersData, isLoading: isStatsLoading } = useUsersQuery({
+    page: 1,
+    limit: 1000,
+    roleFilter: "all",
+    searchTerm: "",
+  });
 
   const paginatedUsers = usersData?.data || [];
+  const statsUsers = allUsersData?.data || [];
 
   const handleSearchChange = (query: string) => {
     setSearchTerm(query);
@@ -77,13 +83,13 @@ export const UserManagement: FC = () => {
 
   // Statistics
   const stats = useMemo(() => {
-    const total = users.length;
-    const admins = users.filter((u) => u.role === "admin").length;
-    const researchers = users.filter((u) => u.role === "researcher").length;
-    const titles = new Set(users.map((u) => u.title)).size;
+    const total = allUsersData?.total ?? statsUsers.length;
+    const admins = statsUsers.filter((u) => u.role === "admin").length;
+    const researchers = statsUsers.filter((u) => u.role === "researcher").length;
+    const titles = new Set(statsUsers.map((u) => u.title)).size;
 
     return { total, admins, researchers, titles };
-  }, [users]);
+  }, [allUsersData?.total, statsUsers]);
 
   // Handlers for Form Fields
   const handleInputChange = (e: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
@@ -167,10 +173,7 @@ export const UserManagement: FC = () => {
         avatar: formData.avatar,
       });
 
-      addToast("success", "User account created successfully.");
       setIsCreateOpen(false);
-    } catch (err) {
-      addToast("error", "Failed to create user account.");
     } finally {
       setIsSubmitting(false);
     }
@@ -198,11 +201,8 @@ export const UserManagement: FC = () => {
         avatar: formData.avatar,
       });
 
-      addToast("success", "User account credentials updated.");
       setIsEditOpen(false);
       setSelectedUser(null);
-    } catch (err) {
-      addToast("error", "Failed to update user account.");
     } finally {
       setIsSubmitting(false);
     }
@@ -216,11 +216,8 @@ export const UserManagement: FC = () => {
     setIsSubmitting(true);
     try {
       deleteUser(selectedUser.id);
-      addToast("success", "User account deleted successfully.");
       setIsDeleteOpen(false);
       setSelectedUser(null);
-    } catch (err) {
-      addToast("error", "Failed to delete user account.");
     } finally {
       setIsSubmitting(false);
     }
@@ -252,19 +249,19 @@ export const UserManagement: FC = () => {
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <div className="p-4 border border-[var(--border-subtle)] bg-[var(--surface-1)]">
           <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-tertiary)]">Total User Accounts</div>
-          <div className="text-2xl font-bold text-[var(--text-primary)] mt-1">{stats.total}</div>
+          <div className="text-2xl font-bold text-[var(--text-primary)] mt-1">{isStatsLoading ? "..." : stats.total}</div>
         </div>
         <div className="p-4 border border-[var(--border-subtle)] bg-[var(--surface-1)]">
           <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-tertiary)]">Administrators</div>
-          <div className="text-2xl font-bold text-[var(--tangelo-500)] mt-1">{stats.admins}</div>
+          <div className="text-2xl font-bold text-[var(--tangelo-500)] mt-1">{isStatsLoading ? "..." : stats.admins}</div>
         </div>
         <div className="p-4 border border-[var(--border-subtle)] bg-[var(--surface-1)]">
           <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-tertiary)]">Researchers</div>
-          <div className="text-2xl font-bold text-[var(--text-primary)] mt-1">{stats.researchers}</div>
+          <div className="text-2xl font-bold text-[var(--text-primary)] mt-1">{isStatsLoading ? "..." : stats.researchers}</div>
         </div>
         <div className="p-4 border border-[var(--border-subtle)] bg-[var(--surface-1)]">
           <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-tertiary)]">Unique Roles & Titles</div>
-          <div className="text-2xl font-bold text-[var(--text-primary)] mt-1">{stats.titles}</div>
+          <div className="text-2xl font-bold text-[var(--text-primary)] mt-1">{isStatsLoading ? "..." : stats.titles}</div>
         </div>
       </div>
 

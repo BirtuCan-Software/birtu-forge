@@ -218,10 +218,7 @@ export const ProposalEdit: FC<ProposalEditProps> = ({ proposalId }) => {
         deliverables: formattedDeliverables,
       });
 
-      addToast("success", "Proposal edits saved successfully.");
       navigate(`/proposals/${proposal.id}`);
-    } catch (err) {
-      addToast("error", "Failed to update proposal.");
     } finally {
       setIsSubmitting(false);
     }

@@ -63,7 +63,6 @@ export const ProposalPresentationTab: FC<ProposalPresentationTabProps> = ({
     };
 
     updateAgenda(presentation.id, [...(presentation.agenda || []), newAgenda]);
-    addToast("success", "Agenda item added.");
     setAddAgendaModalOpen(false);
     setAgTitle("");
     setAgDesc("");
@@ -87,7 +86,6 @@ export const ProposalPresentationTab: FC<ProposalPresentationTabProps> = ({
     });
 
     updateAgenda(presentation.id, updatedAgenda);
-    addToast("success", "Agenda item updated.");
     setEditingAgenda(null);
   };
 
@@ -96,7 +94,6 @@ export const ProposalPresentationTab: FC<ProposalPresentationTabProps> = ({
     if (confirm("Remove this agenda item?")) {
       const updatedAgenda = (presentation.agenda || []).filter((item) => item.id !== agId);
       updateAgenda(presentation.id, updatedAgenda);
-      addToast("success", "Agenda item removed.");
     }
   };
 
@@ -144,7 +141,6 @@ export const ProposalPresentationTab: FC<ProposalPresentationTabProps> = ({
                 <button
                   onClick={() => {
                     setPresentationLive(presentation.id);
-                    addToast("success", "Presentation session is now LIVE!");
                   }}
                   className="inline-flex items-center gap-2 py-2 px-4 rounded-xl bg-[var(--tangelo-500)] text-[var(--text-on-tangelo)] text-xs font-bold hover:bg-[var(--tangelo-600)] transition-all shadow cursor-pointer"
                 >
@@ -154,7 +150,6 @@ export const ProposalPresentationTab: FC<ProposalPresentationTabProps> = ({
                 <button
                   onClick={() => {
                     endPresentation(presentation.id);
-                    addToast("info", "Presentation session ended.");
                   }}
                   className="inline-flex items-center gap-2 py-2 px-4 rounded-xl bg-red-500 text-white text-xs font-bold hover:bg-red-600 transition-all shadow cursor-pointer"
                 >

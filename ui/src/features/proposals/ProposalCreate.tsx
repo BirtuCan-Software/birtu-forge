@@ -158,10 +158,7 @@ export const ProposalCreate: FC = () => {
         status: "draft",
       });
 
-      addToast("success", "Draft proposal saved successfully!");
       navigate(`/proposals/${prop.id}`);
-    } catch (e) {
-      addToast("error", "Failed to save draft proposal.");
     } finally {
       setIsSubmitting(false);
     }
@@ -197,10 +194,7 @@ export const ProposalCreate: FC = () => {
       });
 
       submitProposal(prop.id);
-      addToast("success", "Proposal submitted for review successfully!");
       navigate(`/proposals/${prop.id}`);
-    } catch (e) {
-      addToast("error", "Failed to submit proposal for review.");
     } finally {
       setIsSubmitting(false);
     }

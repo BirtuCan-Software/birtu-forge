@@ -46,10 +46,7 @@ export const PeerFeedbackForm: FC<PeerFeedbackFormProps> = ({ presentationId }) 
         isAnonymous,
       });
 
-      addToast("success", "Peer feedback submitted successfully!");
       navigate(`/presentations/${pres.id}`);
-    } catch (err) {
-      addToast("error", "Failed to submit peer feedback.");
     } finally {
       setIsSubmitting(false);
     }

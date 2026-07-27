@@ -64,7 +64,6 @@ export const ProposalOverviewTab: FC<ProposalOverviewTabProps> = ({
     updateProposal(proposal.id, {
       expectedOutcomes: [...currentOutcomes, newOutcomeText.trim()],
     });
-    addToast("success", "Target outcome added.");
     setNewOutcomeText("");
     setAddOutcomeModalOpen(false);
   };
@@ -75,7 +74,6 @@ export const ProposalOverviewTab: FC<ProposalOverviewTabProps> = ({
     const updated = [...currentOutcomes];
     updated[editingOutcomeIndex] = editOutcomeText.trim();
     updateProposal(proposal.id, { expectedOutcomes: updated });
-    addToast("success", "Target outcome updated.");
     setEditingOutcomeIndex(null);
   };
 
@@ -84,7 +82,6 @@ export const ProposalOverviewTab: FC<ProposalOverviewTabProps> = ({
       const currentOutcomes = proposal.expectedOutcomes || proposal.targetOutcomes || [];
       const updated = currentOutcomes.filter((_, i) => i !== index);
       updateProposal(proposal.id, { expectedOutcomes: updated });
-      addToast("success", "Target outcome removed.");
     }
   };
 
@@ -103,7 +100,6 @@ export const ProposalOverviewTab: FC<ProposalOverviewTabProps> = ({
     updateProposal(proposal.id, {
       resources: [...(proposal.resources || []), newRes],
     });
-    addToast("success", "Resource added.");
     setResTitle("");
     setResUrl("");
     setResNotes("");
@@ -126,7 +122,6 @@ export const ProposalOverviewTab: FC<ProposalOverviewTabProps> = ({
       return r;
     });
     updateProposal(proposal.id, { resources: updated });
-    addToast("success", "Resource updated.");
     setEditingResource(null);
   };
 
@@ -134,7 +129,6 @@ export const ProposalOverviewTab: FC<ProposalOverviewTabProps> = ({
     if (confirm("Remove this resource link?")) {
       const updated = (proposal.resources || []).filter((r) => r.id !== id);
       updateProposal(proposal.id, { resources: updated });
-      addToast("success", "Resource removed.");
     }
   };
 
@@ -336,7 +330,6 @@ export const ProposalOverviewTab: FC<ProposalOverviewTabProps> = ({
               <button
                 onClick={() => {
                   startResearch(proposal.id);
-                  addToast("success", "Research session initiated.");
                 }}
                 className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-[var(--tangelo-500)] text-[var(--text-on-tangelo)] text-xs font-bold hover:bg-[var(--tangelo-600)] transition-all shadow cursor-pointer"
               >

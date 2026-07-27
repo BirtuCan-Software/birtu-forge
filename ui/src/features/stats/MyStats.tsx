@@ -20,10 +20,10 @@ import {
   Sparkles,
 } from "lucide-react";
 import { useAppStore } from "../../stores/useAppStore";
+import { useUsersQuery } from "../../lib/hooks";
 import { MetricCard } from "../../components/MetricCard";
 import { LoadingSkeleton } from "../../components/LoadingSkeleton";
 import { formatPercent, formatScore, formatDate } from "../../utils/format";
-import { SAMPLE_USERS } from "../../constants";
 import { ExportJsonModal } from "./ExportJsonModal";
 
 interface MyStatsProps {
@@ -44,13 +44,27 @@ export const MyStats: FC<MyStatsProps> = ({ userId }) => {
     activeRole,
     addToast,
   } = useAppStore();
+  const { data: usersData } = useUsersQuery({
+    page: 1,
+    limit: 1000,
+    roleFilter: "all",
+    searchTerm: "",
+  });
 
   const [activeTab, setActiveTab] = useState<"overview" | "proposals" | "quizzes" | "feedback">("overview");
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
 
   // Target User details & data
-  const user = SAMPLE_USERS.find((u) => u.id === userId) || currentUser;
-  const isSelf = user.id === currentUser.id;
+  const user = (userId ? usersData?.data.find((u) => u.id === userId) : null) || currentUser;
+  const isSelf = !!user && !!currentUser && user.id === currentUser.id;
+
+  if (!user) {
+    return (
+      <div className="p-8 text-center text-xs text-[var(--text-secondary)]">
+        User details not found.
+      </div>
+    );
+  }
 
   const userProposals = proposals.filter((p) => p.owner?.id === user?.id);
   const competency = (user?.id ? competencyRecords[user.id] : null) || {
