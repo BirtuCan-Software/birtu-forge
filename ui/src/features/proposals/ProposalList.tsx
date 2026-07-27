@@ -589,7 +589,7 @@ export const ProposalList: FC = () => {
               </button>
               <button
                 onClick={() => {
-                  submitProposal(submitModalProp.id);
+                  submitProposal(submitModalProp.id).catch(() => {});
                   setSubmitModalProp(null);
                 }}
                 className="px-4 py-2 rounded-lg bg-[var(--tangelo-500)] text-[var(--text-on-tangelo)] font-bold hover:bg-[var(--tangelo-600)] transition-colors flex items-center gap-1.5 shadow-md shadow-[var(--tangelo-500)]/20"

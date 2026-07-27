@@ -218,7 +218,7 @@ export const ProposalCreate: FC = () => {
     return null;
   };
 
-  const handleSaveDraft = () => {
+  const handleSaveDraft = async () => {
     if (isSubmitting) return;
     const err = validate();
     if (err && !title.trim()) {
@@ -231,7 +231,7 @@ export const ProposalCreate: FC = () => {
       const reviewer = users.find((u) => u.id === selectedReviewerId);
       const tags = tagInput.split(",").map((t) => t.trim()).filter(Boolean);
 
-      const prop = createProposal({
+      const prop = await createProposal({
         title,
         category,
         difficulty,
@@ -248,12 +248,14 @@ export const ProposalCreate: FC = () => {
       });
 
       navigate(`/proposals/${prop.id}`);
+    } catch {
+      // Error toast is handled by the store action.
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     if (isSubmitting) return;
     const err = validate();
     if (err) {
@@ -266,7 +268,7 @@ export const ProposalCreate: FC = () => {
       const reviewer = users.find((u) => u.id === selectedReviewerId);
       const tags = tagInput.split(",").map((t) => t.trim()).filter(Boolean);
 
-      const prop = createProposal({
+      const prop = await createProposal({
         title,
         category,
         difficulty,
@@ -282,8 +284,10 @@ export const ProposalCreate: FC = () => {
         status: "pending_review",
       });
 
-      submitProposal(prop.id);
-      navigate(`/proposals/${prop.id}`);
+      const submitted = await submitProposal(prop.id);
+      navigate(`/proposals/${submitted.id}`);
+    } catch {
+      // Error toast is handled by the store action.
     } finally {
       setIsSubmitting(false);
     }

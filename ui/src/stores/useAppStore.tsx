@@ -34,9 +34,21 @@ import { apiClient } from "../services/api/client";
 
 export interface ToastMessage {
   id: string;
-  type: "success" | "error" | "warning" | "info";
+  type: "success" | "error" | "warning" | "info" | "loading";
   message: string;
+  persistent?: boolean;
 }
+
+type ToastOptions = {
+  duration?: number;
+  persistent?: boolean;
+};
+
+type ToastPromiseMessages<T> = {
+  loading: string;
+  success: string | ((value: T) => string);
+  error: string | ((error: any) => string);
+};
 
 interface AppStoreContextType {
   currentUser: UserSummary | null;
@@ -68,7 +80,9 @@ interface AppStoreContextType {
   bookmarkedIds: string[];
 
   // Actions
-  addToast: (type: ToastMessage["type"], message: string) => void;
+  addToast: (type: ToastMessage["type"], message: string, options?: ToastOptions) => string;
+  updateToast: (id: string, updates: Partial<Omit<ToastMessage, "id">>, options?: ToastOptions) => void;
+  toastPromise: <T>(promise: Promise<T>, messages: ToastPromiseMessages<T>) => Promise<T>;
   removeToast: (id: string) => void;
   toggleBookmark: (id: string) => void;
   isBookmarked: (id: string) => boolean;
@@ -83,9 +97,9 @@ interface AppStoreContextType {
   deleteUser: (id: string) => Promise<void>;
 
   // Proposal Actions
-  createProposal: (proposalData: Partial<Proposal>) => Proposal;
+  createProposal: (proposalData: Partial<Proposal>) => Promise<Proposal>;
   updateProposal: (id: string, updates: Partial<Proposal>) => Promise<void>;
-  submitProposal: (id: string) => Promise<void>;
+  submitProposal: (id: string) => Promise<Proposal>;
   reviewProposal: (
     id: string,
     decision: "approved" | "changes_requested" | "rejected",
@@ -592,13 +606,48 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
   }, [normalizeRoutePath]);
 
   // Toast System
-  const addToast = useCallback((type: ToastMessage["type"], message: string) => {
+  const addToast = useCallback((type: ToastMessage["type"], message: string, options: ToastOptions = {}) => {
     const id = `toast_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
-    setToasts((prev) => [...prev.slice(-2), { id, type, message }]);
-    setTimeout(() => {
-      setToasts((prev) => prev.filter((t) => t.id !== id));
-    }, 5000);
+    setToasts((prev) => [...prev, { id, type, message, persistent: options.persistent }]);
+    if (!options.persistent) {
+      setTimeout(() => {
+        setToasts((prev) => prev.filter((t) => t.id !== id));
+      }, options.duration ?? 5000);
+    }
+    return id;
   }, []);
+
+  const updateToast = useCallback((id: string, updates: Partial<Omit<ToastMessage, "id">>, options: ToastOptions = {}) => {
+    setToasts((prev) =>
+      prev.map((toast) => (toast.id === id ? { ...toast, ...updates, persistent: options.persistent } : toast))
+    );
+    if (!options.persistent) {
+      setTimeout(() => {
+        setToasts((prev) => prev.filter((t) => t.id !== id));
+      }, options.duration ?? 5000);
+    }
+  }, []);
+
+  const toastPromise = useCallback(
+    async <T,>(promise: Promise<T>, messages: ToastPromiseMessages<T>): Promise<T> => {
+      const id = addToast("loading", messages.loading, { persistent: true });
+      try {
+        const value = await promise;
+        updateToast(id, {
+          type: "success",
+          message: typeof messages.success === "function" ? messages.success(value) : messages.success,
+        });
+        return value;
+      } catch (err: any) {
+        updateToast(id, {
+          type: "error",
+          message: typeof messages.error === "function" ? messages.error(err) : messages.error,
+        });
+        throw err;
+      }
+    },
+    [addToast, updateToast]
+  );
 
   const removeToast = useCallback((id: string) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
@@ -690,10 +739,10 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
   }, [currentUser, queryClient, addToast]);
 
   // Proposal Actions Connected to Live API
-  const createProposal = useCallback((proposalData: Partial<Proposal>): Proposal => {
+  const createProposal = useCallback(async (proposalData: Partial<Proposal>): Promise<Proposal> => {
     // Generate optimistic proposal object for immediate UI transition
     const optimisticProposal: Proposal = {
-      id: `PROP-2026-PENDING`,
+      id: `PROP-2026-PENDING-${Date.now()}`,
       title: proposalData.title || "Untitled Research Proposal",
       owner: currentUser!,
       reviewer: proposalData.reviewer,
@@ -724,17 +773,20 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
 
     setProposals((prev) => [optimisticProposal, ...prev]);
 
-    proposalService.createProposal(proposalData).then((created) => {
+    try {
+      const created = await toastPromise(proposalService.createProposal(proposalData), {
+        loading: "Creating proposal...",
+        success: (created) => `Proposal ${created.id} created successfully.`,
+        error: (err) => err.response?.data?.message || "Failed to create proposal.",
+      });
       setProposals((prev) => [created, ...prev.filter((p) => p.id !== optimisticProposal.id)]);
       queryClient.invalidateQueries({ queryKey: ["proposals"] });
-      addToast("success", `Proposal ${created.id} created successfully.`);
-    }).catch((err) => {
+      return created;
+    } catch (err) {
       setProposals((prev) => prev.filter((p) => p.id !== optimisticProposal.id));
-      addToast("error", err.response?.data?.message || "Failed to create proposal.");
-    });
-
-    return optimisticProposal;
-  }, [currentUser, queryClient, addToast]);
+      throw err;
+    }
+  }, [currentUser, queryClient, toastPromise]);
 
   const updateProposal = useCallback(async (id: string, updates: Partial<Proposal>) => {
     try {
@@ -749,14 +801,18 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
 
   const submitProposal = useCallback(async (id: string) => {
     try {
-      const updated = await proposalService.submitProposal(id);
+      const updated = await toastPromise(proposalService.submitProposal(id), {
+        loading: `Submitting proposal ${id} for review...`,
+        success: (updated) => `Proposal ${updated.id} submitted for review.`,
+        error: (err) => err.response?.data?.message || "Failed to submit proposal.",
+      });
       setProposals((prev) => prev.map((p) => (p.id === id ? updated : p)));
       queryClient.invalidateQueries({ queryKey: ["proposals"] });
-      addToast("success", `Proposal ${id} submitted for review.`);
+      return updated;
     } catch (err: any) {
-      addToast("error", err.response?.data?.message || "Failed to submit proposal.");
+      throw err;
     }
-  }, [queryClient, addToast]);
+  }, [queryClient, toastPromise]);
 
   const reviewProposal = useCallback(
     async (id: string, decision: "approved" | "changes_requested" | "rejected", feedback: string) => {
@@ -1240,6 +1296,8 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
         users,
         bookmarkedIds,
         addToast,
+        updateToast,
+        toastPromise,
         removeToast,
         toggleBookmark,
         isBookmarked,

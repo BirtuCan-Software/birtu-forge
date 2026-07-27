@@ -1,5 +1,5 @@
 import { FC } from "react";
-import { CheckCircle2, AlertTriangle, AlertCircle, Info, X } from "lucide-react";
+import { CheckCircle2, AlertTriangle, AlertCircle, Info, X, Loader2 } from "lucide-react";
 import { useAppStore } from "../../stores/useAppStore";
 
 export const ToastContainer: FC = () => {
@@ -22,6 +22,9 @@ export const ToastContainer: FC = () => {
         } else if (toast.type === "info") {
           icon = <Info className="h-5 w-5 text-[var(--status-progress)]" />;
           borderColor = "border-[var(--status-progress)]/40";
+        } else if (toast.type === "loading") {
+          icon = <Loader2 className="h-5 w-5 animate-spin text-[var(--tangelo-500)]" />;
+          borderColor = "border-[var(--tangelo-500)]/40";
         }
 
         return (
