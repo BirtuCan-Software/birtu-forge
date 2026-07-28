@@ -156,6 +156,7 @@ export interface Proposal {
     note?: string;
     updatedAt?: string;
   }>;
+  auditHistory?: AuditLog[];
 }
 
 export interface AgendaItem {
@@ -175,6 +176,7 @@ export interface Presentation {
   category: TechnicalCategory;
   status: "draft" | "scheduled" | "live" | "completed" | "cancelled";
   startsAt: string;
+  scheduledAt?: string;
   durationMinutes: number;
   timezone: string;
   locationType: "physical" | "video" | "hybrid";
@@ -194,6 +196,7 @@ export interface QuizQuestion {
   type: "multiple_choice" | "short_answer";
   options?: string[]; // for multiple_choice
   correctAnswer: string; // index string for MC or exact text for SA
+  correctOptionIndex?: number;
   explanation: string;
   points: number;
   subSkill?: string;
@@ -211,6 +214,7 @@ export interface Quiz {
   course?: string;
   isAnonymous?: boolean;
   status: "draft" | "published" | "open" | "closed" | "archived";
+  published?: boolean;
   questions: QuizQuestion[];
   passingScorePercent: number;
   highScoreThresholdPercent: number;
@@ -239,14 +243,21 @@ export type MasteryLevel = "expert" | "proficient" | "developing" | "needs_work"
 export interface PeerFeedback {
   id: string;
   presentationId: string;
+  proposalId?: string;
   userId: string;
   userName: string;
+  evaluator?: UserSummary;
   masteryRating: MasteryLevel;
+  overallRating?: MasteryLevel;
   clearAspects: string;
+  clarityFeedback?: string;
   improvementAspects: string;
+  growthAreas?: string;
   nextTopics: string;
+  keyTakeaways?: string[];
   isAnonymous: boolean;
   createdAt: string;
+  submittedAt?: string;
   updatedAt?: string;
 }
 
@@ -279,6 +290,7 @@ export interface AuditLog {
   entityName: string;
   summary: string;
   details?: string;
+  updatedAt?: string;
 }
 
 export interface NotificationItem {
@@ -341,4 +353,3 @@ export interface SearchResultItem {
   tags?: string[];
   ownerName?: string;
 }
-

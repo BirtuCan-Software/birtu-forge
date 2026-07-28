@@ -7,6 +7,7 @@ use App\Models\PeerFeedback;
 use App\Services\AuditLogService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 
 class PeerFeedbackController extends Controller
 {
@@ -36,8 +37,8 @@ class PeerFeedbackController extends Controller
         $validated = $request->validate([
             'presentationId' => 'nullable|string',
             'proposalId' => 'nullable|string',
-            'masteryRating' => 'required|in:expert,proficient,developing,needs_work',
-            'overallRating' => 'nullable|in:expert,proficient,developing,needs_work,emerging,advanced',
+            'masteryRating' => 'required_without:overallRating|in:expert,proficient,developing,needs_work',
+            'overallRating' => 'required_without:masteryRating|in:expert,proficient,developing,needs_work',
             'clearAspects' => 'nullable|string',
             'clarityFeedback' => 'nullable|string',
             'improvementAspects' => 'nullable|string',
@@ -50,7 +51,7 @@ class PeerFeedbackController extends Controller
         $user = $request->user();
 
         $feedback = PeerFeedback::create([
-            'id' => 'fb_'.now()->timestamp,
+            'id' => 'fb_'.Str::ulid(),
             'presentation_id' => $validated['presentationId'] ?? null,
             'proposal_id' => $validated['proposalId'] ?? null,
             'user_id' => $user->id,
@@ -84,6 +85,9 @@ class PeerFeedbackController extends Controller
         if (!$feedback) {
             return response()->json(['message' => 'Peer feedback not found'], 404);
         }
+        if ($request->user()->role !== 'admin' && $feedback->user_id !== $request->user()->id) {
+            return response()->json(['message' => 'You cannot modify this feedback.'], 403);
+        }
 
         $validated = $request->validate([
             'masteryRating' => 'sometimes|in:expert,proficient,developing,needs_work',
@@ -113,12 +117,15 @@ class PeerFeedbackController extends Controller
         return response()->json(new PeerFeedbackResource($feedback));
     }
 
-    public function destroy(string $id): JsonResponse
+    public function destroy(Request $request, string $id): JsonResponse
     {
         $feedback = PeerFeedback::find($id);
 
         if (!$feedback) {
             return response()->json(['message' => 'Peer feedback not found'], 404);
+        }
+        if ($request->user()->role !== 'admin' && $feedback->user_id !== $request->user()->id) {
+            return response()->json(['message' => 'You cannot delete this feedback.'], 403);
         }
 
         $feedback->delete();

@@ -25,7 +25,7 @@ class AuditLogController extends Controller
             });
         }
 
-        $limit = $request->integer('limit', 10);
+        $limit = min(100, max(1, $request->integer('limit', 10)));
         $logs = $query->orderBy('timestamp', 'desc')->paginate($limit);
 
         return response()->json([

@@ -56,7 +56,7 @@ export function formatTime(dateString?: string | Date | null): string {
 
   let use12h = true;
   try {
-    const saved = localStorage.getItem("birtucan_personalization");
+    const saved = storage.get("birtucan_personalization");
     if (saved) {
       const parsed = JSON.parse(saved);
       if (parsed.timeFormat === "24h") {
@@ -165,3 +165,4 @@ export function getDeliverableStatusLabel(status: DeliverableStatus): string {
   };
   return map[status] || status;
 }
+import { storage } from "../lib/storage";

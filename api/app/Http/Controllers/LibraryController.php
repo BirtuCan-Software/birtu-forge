@@ -38,7 +38,7 @@ class LibraryController extends Controller
             });
         }
 
-        $limit = $request->integer('limit', 6);
+        $limit = min(100, max(1, $request->integer('limit', 6)));
         $items = $query->orderBy('due_date', 'desc')->paginate($limit);
 
         return response()->json([

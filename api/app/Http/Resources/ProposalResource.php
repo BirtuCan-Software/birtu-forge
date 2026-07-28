@@ -29,6 +29,7 @@ class ProposalResource extends JsonResource
             'reviewFeedback' => $this->review_feedback,
             'reviewHistory' => $this->review_history ?? [],
             'activityHistory' => $this->activity_history ?? [],
+            'auditHistory' => $this->activity_history ?? [],
             'extension' => $this->extension_state ?? [
                 'used' => 0,
                 'maxAllowed' => 1,

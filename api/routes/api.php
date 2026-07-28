@@ -37,9 +37,11 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // User Governance & Account Management
     Route::get('/users', [UserController::class, 'index']);
-    Route::post('/users', [UserController::class, 'store']);
-    Route::put('/users/{id}', [UserController::class, 'update']);
-    Route::delete('/users/{id}', [UserController::class, 'destroy']);
+    Route::middleware('admin')->group(function () {
+        Route::post('/users', [UserController::class, 'store']);
+        Route::put('/users/{id}', [UserController::class, 'update']);
+        Route::delete('/users/{id}', [UserController::class, 'destroy']);
+    });
 
     // Proposals CRUD & Lifecycle Actions
     Route::get('/proposals', [ProposalController::class, 'index']);
@@ -47,13 +49,13 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/proposals/{id}', [ProposalController::class, 'show']);
     Route::put('/proposals/{id}', [ProposalController::class, 'update']);
     Route::post('/proposals/{id}/submit', [ProposalController::class, 'submit']);
-    Route::post('/proposals/{id}/review', [ProposalController::class, 'review']);
+    Route::post('/proposals/{id}/review', [ProposalController::class, 'review'])->middleware('admin');
     Route::post('/proposals/{id}/start-research', [ProposalController::class, 'startResearch']);
     Route::post('/proposals/{id}/request-extension', [ProposalController::class, 'requestExtension']);
-    Route::post('/proposals/{id}/admin-reset-extension', [ProposalController::class, 'adminResetExtension']);
+    Route::post('/proposals/{id}/admin-reset-extension', [ProposalController::class, 'adminResetExtension'])->middleware('admin');
     Route::post('/proposals/{id}/request-deletion', [ProposalController::class, 'requestDeletion']);
-    Route::post('/proposals/{id}/approve-deletion', [ProposalController::class, 'approveDeletion']);
-    Route::post('/proposals/{id}/reject-deletion', [ProposalController::class, 'rejectDeletion']);
+    Route::post('/proposals/{id}/approve-deletion', [ProposalController::class, 'approveDeletion'])->middleware('admin');
+    Route::post('/proposals/{id}/reject-deletion', [ProposalController::class, 'rejectDeletion'])->middleware('admin');
 
     // Deliverables & Artifact Versioning
     Route::get('/deliverables', [DeliverableController::class, 'index']);
@@ -93,7 +95,7 @@ Route::middleware('auth:sanctum')->group(function () {
     // 16-Domain Competency Matrix & Taxonomy
     Route::get('/competency/me', [CompetencyController::class, 'getPersonalCompetency']);
     Route::get('/competency/users/{userId}', [CompetencyController::class, 'getPersonalCompetency']);
-    Route::get('/competency/org-metrics', [CompetencyController::class, 'getOrgMetrics']);
+    Route::get('/competency/org-metrics', [CompetencyController::class, 'getOrgMetrics'])->middleware('admin');
     Route::get('/competency/taxonomy', [CompetencyController::class, 'getCategoryTaxonomy']);
 
     // Knowledge Library & Global Search
@@ -101,7 +103,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/search', [SearchController::class, 'globalSearch']);
 
     // Audit Logs
-    Route::get('/audit-logs', [AuditLogController::class, 'index']);
+    Route::get('/audit-logs', [AuditLogController::class, 'index'])->middleware('admin');
 
     // Notifications
     Route::get('/notifications', [NotificationController::class, 'index']);

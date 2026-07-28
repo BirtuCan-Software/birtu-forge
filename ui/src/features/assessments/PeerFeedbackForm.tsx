@@ -28,14 +28,14 @@ export const PeerFeedbackForm: FC<PeerFeedbackFormProps> = ({ presentationId }) 
   const [isAnonymous, setIsAnonymous] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
 
     if (isSubmitting) return;
 
     setIsSubmitting(true);
     try {
-      submitPeerFeedback({
+      await submitPeerFeedback({
         presentationId: pres.id,
         userId: currentUser.id,
         userName: isAnonymous ? "Anonymous Engineer" : currentUser.name,
@@ -47,6 +47,8 @@ export const PeerFeedbackForm: FC<PeerFeedbackFormProps> = ({ presentationId }) 
       });
 
       navigate(`/presentations/${pres.id}`);
+    } catch {
+      // The shared action already reports the failure.
     } finally {
       setIsSubmitting(false);
     }

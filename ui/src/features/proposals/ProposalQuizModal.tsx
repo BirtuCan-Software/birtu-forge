@@ -368,7 +368,7 @@ export const ProposalQuizModal: FC<ProposalQuizModalProps> = ({
       let finalQuizId = quizId;
 
       if (isEditMode && existingQuiz) {
-        updateQuiz(existingQuiz.id, payload);
+        await updateQuiz(existingQuiz.id, payload);
       } else {
         const newQuiz = {
           ...payload,
@@ -380,8 +380,8 @@ export const ProposalQuizModal: FC<ProposalQuizModalProps> = ({
           closesAt: new Date(Date.now() + 7 * 24 * 3600 * 1000).toISOString(),
           competencyBoostEnabled: true,
         } as Quiz;
-        createQuiz(newQuiz);
-        finalQuizId = newQuiz.id;
+        const created = await createQuiz(newQuiz);
+        finalQuizId = created.id;
       }
 
       onClose();
@@ -389,6 +389,8 @@ export const ProposalQuizModal: FC<ProposalQuizModalProps> = ({
       if (takeImmediately && finalQuizId) {
         navigate(`/assessments/quizzes/${finalQuizId}/take`);
       }
+    } catch {
+      // The shared action already reports the failure.
     } finally {
       setIsPending(false);
     }

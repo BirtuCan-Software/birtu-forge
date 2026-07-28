@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, createContext, useContext, ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { db } from "../lib/db";
+import { sileo } from "sileo";
+import { storage } from "../lib/storage";
 import {
   UserSummary,
   UserRole,
@@ -75,15 +76,12 @@ interface AppStoreContextType {
   competencyRecords: Record<string, CompetencyRecord>;
   auditLogs: AuditLog[];
   notifications: NotificationItem[];
-  toasts: ToastMessage[];
   users: UserSummary[];
   bookmarkedIds: string[];
 
   // Actions
   addToast: (type: ToastMessage["type"], message: string, options?: ToastOptions) => string;
-  updateToast: (id: string, updates: Partial<Omit<ToastMessage, "id">>, options?: ToastOptions) => void;
   toastPromise: <T>(promise: Promise<T>, messages: ToastPromiseMessages<T>) => Promise<T>;
-  removeToast: (id: string) => void;
   toggleBookmark: (id: string) => void;
   isBookmarked: (id: string) => boolean;
   markNotificationRead: (id: string) => Promise<void>;
@@ -98,7 +96,7 @@ interface AppStoreContextType {
 
   // Proposal Actions
   createProposal: (proposalData: Partial<Proposal>) => Promise<Proposal>;
-  updateProposal: (id: string, updates: Partial<Proposal>) => Promise<void>;
+  updateProposal: (id: string, updates: Partial<Proposal>) => Promise<boolean>;
   submitProposal: (id: string) => Promise<Proposal>;
   reviewProposal: (
     id: string,
@@ -131,25 +129,25 @@ interface AppStoreContextType {
   deleteDeliverable: (proposalId: string, deliverableId: string) => Promise<void>;
   updateQuizQuestion: (quizId: string, questionId: string, data: Partial<QuizQuestion>) => void;
   deleteQuizQuestion: (quizId: string, questionId: string) => void;
-  updatePeerFeedback: (feedbackId: string, data: Partial<PeerFeedback>) => void;
-  deletePeerFeedback: (feedbackId: string) => void;
+  updatePeerFeedback: (feedbackId: string, data: Partial<PeerFeedback>) => Promise<void>;
+  deletePeerFeedback: (feedbackId: string) => Promise<void>;
 
   // Presentation Actions
-  schedulePresentation: (presentationData: Partial<Presentation>) => Presentation;
+  schedulePresentation: (presentationData: Partial<Presentation>) => Promise<Presentation>;
   updateAgenda: (presentationId: string, agendaItems: Presentation["agenda"]) => Promise<void>;
   setPresentationLive: (presentationId: string) => Promise<void>;
   endPresentation: (presentationId: string, recordingUrl?: string) => Promise<void>;
 
   // Quiz Actions
-  createQuiz: (quizData: Partial<Quiz>) => Quiz;
+  createQuiz: (quizData: Partial<Quiz>) => Promise<Quiz>;
   publishQuiz: (quizId: string) => Promise<void>;
   deleteQuiz: (quizId: string) => Promise<void>;
   updateQuiz: (quizId: string, quizData: Partial<Quiz>) => Promise<void>;
   addQuizQuestion: (quizId: string, question: QuizQuestion) => void;
-  submitQuiz: (quizId: string, answers: Record<string, string>) => QuizSubmission;
+  submitQuiz: (quizId: string, answers: Record<string, string>) => Promise<QuizSubmission>;
 
   // Peer Feedback Actions
-  submitPeerFeedback: (feedbackData: Omit<PeerFeedback, "id" | "createdAt">) => Promise<void>;
+  submitPeerFeedback: (feedbackData: Partial<PeerFeedback> & Pick<PeerFeedback, "presentationId">) => Promise<void>;
 
   // Global Search & Palette
   isCommandPaletteOpen: boolean;
@@ -175,12 +173,27 @@ interface AppStoreContextType {
 }
 
 const AppStoreContext = createContext<AppStoreContextType | null>(null);
+const LEGACY_DATA_KEYS = [
+  "birtucan_proposals",
+  "birtucan_presentations",
+  "birtucan_quizzes",
+  "birtucan_quiz_submissions",
+  "birtucan_peer_feedbacks",
+  "birtucan_competency",
+  "birtucan_audit_logs",
+  "birtucan_notifications",
+  "birtucan_users",
+];
 
 export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
   const queryClient = useQueryClient();
 
+  useEffect(() => {
+    LEGACY_DATA_KEYS.forEach(storage.remove);
+  }, []);
+
   const [currentUser, setCurrentUser] = useState<UserSummary | null>(() => {
-    const saved = localStorage.getItem("birtucan_user");
+    const saved = storage.get("birtucan_user");
     if (saved) {
       try {
         return JSON.parse(saved);
@@ -190,13 +203,13 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
     }
     return null;
   });
-  const [token, setToken] = useState<string | null>(() => localStorage.getItem("birtucan_token"));
+  const [token, setToken] = useState<string | null>(() => storage.get("birtucan_token"));
   const [isAuthLoading, setIsAuthLoading] = useState<boolean>(true);
 
   // Restore authenticated session from backend on app startup
   useEffect(() => {
     const initAuth = async () => {
-      const storedToken = localStorage.getItem("birtucan_token");
+      const storedToken = storage.get("birtucan_token");
       if (storedToken) {
         try {
           const res = await queryClient.fetchQuery({
@@ -208,10 +221,10 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
           if (res.personalization) {
             setPersonalization((prev) => ({ ...prev, ...res.personalization }));
           }
-          localStorage.setItem("birtucan_user", JSON.stringify(res.user));
+          storage.set("birtucan_user", JSON.stringify(res.user));
         } catch (err) {
-          localStorage.removeItem("birtucan_token");
-          localStorage.removeItem("birtucan_user");
+          storage.remove("birtucan_token");
+          storage.remove("birtucan_user");
           setToken(null);
           setCurrentUser(null);
         }
@@ -225,7 +238,7 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
   const isAuthenticated = !!currentUser && !!token;
 
   const [personalization, setPersonalization] = useState<PersonalizationSettings>(() => {
-    const saved = localStorage.getItem("birtucan_personalization");
+    const saved = storage.get("birtucan_personalization");
     if (saved) {
       try {
         return JSON.parse(saved);
@@ -242,27 +255,36 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
   });
 
   const updateCurrentUser = useCallback(async (updates: Partial<UserSummary>) => {
-    try {
-      const res = await authService.updateProfile(updates);
-      setCurrentUser(res.user);
-      localStorage.setItem("birtucan_user", JSON.stringify(res.user));
-    } catch (e) {
-      setCurrentUser((prev) => (prev ? { ...prev, ...updates } : null));
-    }
+    const res = await sileo.promise(authService.updateProfile(updates), {
+      loading: { title: "Updating profile..." },
+      success: { title: "Profile updated successfully." },
+      error: (err: any) => ({
+        title: err.response?.data?.message || "Failed to update profile.",
+      }),
+    });
+    setCurrentUser(res.user);
+    storage.set("birtucan_user", JSON.stringify(res.user));
   }, []);
 
   const updatePersonalization = useCallback(async (updates: Partial<PersonalizationSettings>) => {
-    setPersonalization((prev) => ({ ...prev, ...updates }));
+    const previous = personalization;
+    setPersonalization({ ...previous, ...updates });
     try {
-      await apiClient.put("/personalization", updates);
-    } catch (e) {}
-  }, []);
+      await sileo.promise(apiClient.put("/personalization", updates), {
+        loading: { title: "Saving appearance settings..." },
+        success: { title: "Appearance settings saved." },
+        error: { title: "Could not save appearance settings." },
+      });
+    } catch {
+      setPersonalization(previous);
+    }
+  }, [personalization]);
 
   useEffect(() => {
     if (currentUser) {
-      localStorage.setItem("birtucan_user", JSON.stringify(currentUser));
+      storage.set("birtucan_user", JSON.stringify(currentUser));
     } else {
-      localStorage.removeItem("birtucan_user");
+      storage.remove("birtucan_user");
     }
   }, [currentUser]);
 
@@ -324,7 +346,7 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
     root.style.setProperty("--font-sans", fonts[personalization.fontStyle] || fonts.sans);
 
     // Save to localStorage
-    localStorage.setItem("birtucan_personalization", JSON.stringify(personalization));
+    storage.set("birtucan_personalization", JSON.stringify(personalization));
   }, [personalization]);
 
   const normalizeRoutePath = useCallback((rawPath: string): string => {
@@ -340,7 +362,7 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
   }, []);
 
   const [activeRole, setActiveRole] = useState<UserRole>(() => {
-    const saved = localStorage.getItem("birtucan_user");
+    const saved = storage.get("birtucan_user");
     if (saved) {
       try {
         const u = JSON.parse(saved);
@@ -377,19 +399,18 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
     };
   }, [activeRoute, normalizeRoutePath]);
 
-  const [proposals, setProposals] = useState<Proposal[]>(() => db.getProposals());
-  const [presentations, setPresentations] = useState<Presentation[]>(() => db.getPresentations());
-  const [quizzes, setQuizzes] = useState<Quiz[]>(() => db.getQuizzes());
-  const [quizSubmissions, setQuizSubmissions] = useState<QuizSubmission[]>(() => db.getQuizSubmissions());
-  const [peerFeedbacks, setPeerFeedbacks] = useState<PeerFeedback[]>(() => db.getPeerFeedbacks());
-  const [competencyRecords, setCompetencyRecords] = useState<Record<string, CompetencyRecord>>(() => db.getCompetencyRecords());
-  const [auditLogs, setAuditLogs] = useState<AuditLog[]>(() => db.getAuditLogs());
-  const [notifications, setNotifications] = useState<NotificationItem[]>(() => db.getNotifications());
-  const [toasts, setToasts] = useState<ToastMessage[]>([]);
-  const [users, setUsers] = useState<UserSummary[]>(() => db.getUsers());
+  const [proposals, setProposals] = useState<Proposal[]>([]);
+  const [presentations, setPresentations] = useState<Presentation[]>([]);
+  const [quizzes, setQuizzes] = useState<Quiz[]>([]);
+  const [quizSubmissions, setQuizSubmissions] = useState<QuizSubmission[]>([]);
+  const [peerFeedbacks, setPeerFeedbacks] = useState<PeerFeedback[]>([]);
+  const [competencyRecords, setCompetencyRecords] = useState<Record<string, CompetencyRecord>>({});
+  const [auditLogs] = useState<AuditLog[]>([]);
+  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const [users, setUsers] = useState<UserSummary[]>([]);
   const [isRouteDataLoading, setIsRouteDataLoading] = useState(false);
   const [bookmarkedIds, setBookmarkedIds] = useState<string[]>(() => {
-    const saved = localStorage.getItem("birtucan_bookmarks");
+    const saved = storage.get("birtucan_bookmarks");
     if (saved) {
       try {
         return JSON.parse(saved);
@@ -480,52 +501,6 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
     };
   }, [activeRoute, currentUser?.id, token, queryClient]);
 
-  useEffect(() => {
-    const validIds = new Set(proposals.flatMap((p) => [p.id, ...(p.deliverables || []).map((d) => d.id)]));
-    setBookmarkedIds((prev) => {
-      const next = prev.filter((id) => validIds.has(id));
-      if (next.length === prev.length) return prev;
-      localStorage.setItem("birtucan_bookmarks", JSON.stringify(next));
-      return next;
-    });
-  }, [proposals]);
-
-  useEffect(() => {
-    db.saveUsers(users);
-  }, [users]);
-
-  useEffect(() => {
-    db.saveProposals(proposals);
-  }, [proposals]);
-
-  useEffect(() => {
-    db.savePresentations(presentations);
-  }, [presentations]);
-
-  useEffect(() => {
-    db.saveQuizzes(quizzes);
-  }, [quizzes]);
-
-  useEffect(() => {
-    db.saveQuizSubmissions(quizSubmissions);
-  }, [quizSubmissions]);
-
-  useEffect(() => {
-    db.savePeerFeedbacks(peerFeedbacks);
-  }, [peerFeedbacks]);
-
-  useEffect(() => {
-    db.saveCompetencyRecords(competencyRecords);
-  }, [competencyRecords]);
-
-  useEffect(() => {
-    db.saveAuditLogs(auditLogs);
-  }, [auditLogs]);
-
-  useEffect(() => {
-    db.saveNotifications(notifications);
-  }, [notifications]);
-
   const [isCommandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [isNotificationDrawerOpen, setNotificationDrawerOpen] = useState(false);
   const [isCreateQuizOpen, setCreateQuizOpen] = useState(false);
@@ -547,7 +522,7 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
   const [isProposalTourOpen, setProposalTourOpen] = useState(false);
   const [proposalTourStep, setProposalTourStep] = useState(1);
   const [hasSeenProposalTour, setHasSeenProposalTourState] = useState<boolean>(() => {
-    return localStorage.getItem("birtucan_seen_proposal_tour") === "true";
+    return storage.get("birtucan_seen_proposal_tour") === "true";
   });
   const [shouldPulseNewProposalButton, setShouldPulseNewProposalButton] = useState(false);
 
@@ -560,7 +535,7 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
 
   const setHasSeenProposalTour = useCallback((seen: boolean) => {
     setHasSeenProposalTourState(seen);
-    localStorage.setItem("birtucan_seen_proposal_tour", seen ? "true" : "false");
+    storage.set("birtucan_seen_proposal_tour", seen ? "true" : "false");
   }, []);
 
   const startProposalTour = useCallback(() => {
@@ -569,11 +544,17 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
   }, []);
 
   const login = async (email: string, password: string): Promise<UserSummary> => {
-    const res = await authService.login(email, password);
+    const res = await sileo.promise(authService.login(email, password), {
+      loading: { title: "Signing in..." },
+      success: (result) => ({ title: `Welcome back, ${result.user.name}` }),
+      error: (err: any) => ({
+        title: err.response?.data?.message || "Invalid email or password.",
+      }),
+    });
     setToken(res.access_token);
     setCurrentUser(res.user);
-    localStorage.setItem("birtucan_token", res.access_token);
-    localStorage.setItem("birtucan_user", JSON.stringify(res.user));
+    storage.set("birtucan_token", res.access_token);
+    storage.set("birtucan_user", JSON.stringify(res.user));
     setActiveRole(res.user.role);
     return res.user;
   };
@@ -581,15 +562,19 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
   const logout = async () => {
     try {
       if (token) {
-        await authService.logout();
+        await sileo.promise(authService.logout().catch(() => ({ message: "Signed out locally." })), {
+          loading: { title: "Signing out..." },
+          success: { title: "Logged out successfully." },
+          error: { title: "Could not sign out." },
+        });
       }
     } catch (e) {
       // Ignore network failures on logout
     } finally {
       setToken(null);
       setCurrentUser(null);
-      localStorage.removeItem("birtucan_token");
-      localStorage.removeItem("birtucan_user");
+      storage.remove("birtucan_token");
+      storage.remove("birtucan_user");
       setActiveRoute("/login");
     }
   };
@@ -607,51 +592,26 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
 
   // Toast System
   const addToast = useCallback((type: ToastMessage["type"], message: string, options: ToastOptions = {}) => {
-    const id = `toast_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
-    setToasts((prev) => [...prev, { id, type, message, persistent: options.persistent }]);
-    if (!options.persistent) {
-      setTimeout(() => {
-        setToasts((prev) => prev.filter((t) => t.id !== id));
-      }, options.duration ?? 5000);
-    }
-    return id;
-  }, []);
-
-  const updateToast = useCallback((id: string, updates: Partial<Omit<ToastMessage, "id">>, options: ToastOptions = {}) => {
-    setToasts((prev) =>
-      prev.map((toast) => (toast.id === id ? { ...toast, ...updates, persistent: options.persistent } : toast))
-    );
-    if (!options.persistent) {
-      setTimeout(() => {
-        setToasts((prev) => prev.filter((t) => t.id !== id));
-      }, options.duration ?? 5000);
-    }
+    return sileo.show({
+      type,
+      title: message,
+      duration: options.persistent ? null : options.duration,
+    });
   }, []);
 
   const toastPromise = useCallback(
-    async <T,>(promise: Promise<T>, messages: ToastPromiseMessages<T>): Promise<T> => {
-      const id = addToast("loading", messages.loading, { persistent: true });
-      try {
-        const value = await promise;
-        updateToast(id, {
-          type: "success",
-          message: typeof messages.success === "function" ? messages.success(value) : messages.success,
-        });
-        return value;
-      } catch (err: any) {
-        updateToast(id, {
-          type: "error",
-          message: typeof messages.error === "function" ? messages.error(err) : messages.error,
-        });
-        throw err;
-      }
-    },
-    [addToast, updateToast]
+    <T,>(promise: Promise<T>, messages: ToastPromiseMessages<T>): Promise<T> =>
+      sileo.promise(promise, {
+        loading: { title: messages.loading },
+        success: (value) => ({
+          title: typeof messages.success === "function" ? messages.success(value) : messages.success,
+        }),
+        error: (error) => ({
+          title: typeof messages.error === "function" ? messages.error(error) : messages.error,
+        }),
+      }),
+    []
   );
-
-  const removeToast = useCallback((id: string) => {
-    setToasts((prev) => prev.filter((t) => t.id !== id));
-  }, []);
 
   const toggleBookmark = useCallback((id: string) => {
     let newlyBookmarked = false;
@@ -659,7 +619,7 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
       const isAlready = prev.includes(id);
       newlyBookmarked = !isAlready;
       const next = isAlready ? prev.filter((i) => i !== id) : [...prev, id];
-      localStorage.setItem("birtucan_bookmarks", JSON.stringify(next));
+      storage.set("birtucan_bookmarks", JSON.stringify(next));
       return next;
     });
     addToast("info", newlyBookmarked ? "Item added to personal library bookmarks." : "Item removed from bookmarks.");
@@ -670,58 +630,80 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
   }, [bookmarkedIds]);
 
   const markNotificationRead = useCallback(async (id: string) => {
-    setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)));
     try {
-      await notificationService.markNotificationRead(id);
-    } catch (e) {}
-  }, []);
+      await toastPromise(notificationService.markNotificationRead(id), {
+        loading: "Marking notification as read...",
+        success: "Notification marked as read.",
+        error: "Could not update notification.",
+      });
+      setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)));
+    } catch {}
+  }, [toastPromise]);
 
   const markAllNotificationsRead = useCallback(async () => {
-    setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
     try {
-      await notificationService.markAllNotificationsRead();
-    } catch (e) {}
-  }, []);
+      await toastPromise(notificationService.markAllNotificationsRead(), {
+        loading: "Marking notifications as read...",
+        success: "All notifications marked as read.",
+        error: "Could not update notifications.",
+      });
+      setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+    } catch {}
+  }, [toastPromise]);
 
   const deleteNotification = useCallback(async (id: string) => {
-    setNotifications((prev) => prev.filter((n) => n.id !== id));
     try {
-      await notificationService.deleteNotification(id);
-    } catch (e) {}
-  }, []);
+      await toastPromise(notificationService.deleteNotification(id), {
+        loading: "Deleting notification...",
+        success: "Notification deleted.",
+        error: "Could not delete notification.",
+      });
+      setNotifications((prev) => prev.filter((n) => n.id !== id));
+    } catch {}
+  }, [toastPromise]);
 
   const deleteAllNotifications = useCallback(async () => {
-    setNotifications([]);
     try {
-      await notificationService.deleteAllNotifications();
-    } catch (e) {}
-  }, []);
+      await toastPromise(notificationService.deleteAllNotifications(), {
+        loading: "Deleting notifications...",
+        success: "All notifications deleted.",
+        error: "Could not delete notifications.",
+      });
+      setNotifications([]);
+    } catch {}
+  }, [toastPromise]);
 
   // User Actions
   const createUser = useCallback(async (userData: Omit<UserSummary, "id">) => {
     try {
-      const created = await userService.createUser(userData);
+      const created = await toastPromise(userService.createUser(userData), {
+        loading: "Creating user account...",
+        success: (user) => `User account for ${user.name} created successfully.`,
+        error: (err) => err.response?.data?.message || "Failed to create user account.",
+      });
       setUsers((prev) => [created, ...prev]);
       queryClient.invalidateQueries({ queryKey: ["users"] });
-      addToast("success", `User account for ${created.name} created successfully.`);
-    } catch (err: any) {
-      addToast("error", err.response?.data?.message || "Failed to create user account.");
+    } catch {
+      // Sileo reports the rejected action.
     }
-  }, [queryClient, addToast]);
+  }, [queryClient, toastPromise]);
 
   const updateUser = useCallback(async (id: string, updates: Partial<UserSummary>) => {
     try {
-      const updated = await userService.updateUser(id, updates);
+      const updated = await toastPromise(userService.updateUser(id, updates), {
+        loading: "Updating user account...",
+        success: "User account updated successfully.",
+        error: (err) => err.response?.data?.message || "Failed to update user account.",
+      });
       setUsers((prev) => prev.map((u) => (u.id === id ? updated : u)));
       if (currentUser && id === currentUser.id) {
         setCurrentUser(updated);
       }
       queryClient.invalidateQueries({ queryKey: ["users"] });
-      addToast("success", "User account updated successfully.");
-    } catch (err: any) {
-      addToast("error", err.response?.data?.message || "Failed to update user account.");
+    } catch {
+      // Sileo reports the rejected action.
     }
-  }, [currentUser, queryClient, addToast]);
+  }, [currentUser, queryClient, toastPromise]);
 
   const deleteUser = useCallback(async (id: string) => {
     if (currentUser && id === currentUser.id) {
@@ -729,14 +711,17 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
       return;
     }
     try {
-      await userService.deleteUser(id);
+      await toastPromise(userService.deleteUser(id), {
+        loading: "Deleting user account...",
+        success: "User account deleted successfully.",
+        error: (err) => err.response?.data?.message || "Failed to delete user account.",
+      });
       setUsers((prev) => prev.filter((u) => u.id !== id));
       queryClient.invalidateQueries({ queryKey: ["users"] });
-      addToast("success", "User account deleted successfully.");
-    } catch (err: any) {
-      addToast("error", err.response?.data?.message || "Failed to delete user account.");
+    } catch {
+      // Sileo reports the rejected action.
     }
-  }, [currentUser, queryClient, addToast]);
+  }, [currentUser, queryClient, addToast, toastPromise]);
 
   // Proposal Actions Connected to Live API
   const createProposal = useCallback(async (proposalData: Partial<Proposal>): Promise<Proposal> => {
@@ -790,14 +775,19 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
 
   const updateProposal = useCallback(async (id: string, updates: Partial<Proposal>) => {
     try {
-      const updated = await proposalService.updateProposal(id, updates);
+      const updated = await toastPromise(proposalService.updateProposal(id, updates), {
+        loading: "Saving proposal changes...",
+        success: "Proposal changes saved.",
+        error: (err) => err.response?.data?.message || "Failed to save proposal updates.",
+      });
       setProposals((prev) => prev.map((p) => (p.id === id ? updated : p)));
       queryClient.invalidateQueries({ queryKey: ["proposals"] });
-      addToast("info", "Proposal changes saved.");
-    } catch (err: any) {
-      addToast("error", err.response?.data?.message || "Failed to save proposal updates.");
+      return true;
+    } catch {
+      // Sileo reports the rejected action.
+      return false;
     }
-  }, [queryClient, addToast]);
+  }, [queryClient, toastPromise]);
 
   const submitProposal = useCallback(async (id: string) => {
     try {
@@ -817,53 +807,66 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
   const reviewProposal = useCallback(
     async (id: string, decision: "approved" | "changes_requested" | "rejected", feedback: string) => {
       try {
-        const updated = await proposalService.reviewProposal(id, decision, feedback);
+        const updated = await toastPromise(proposalService.reviewProposal(id, decision, feedback), {
+          loading: `Recording ${decision.replace("_", " ")} decision...`,
+          success: `Proposal ${id} decision: ${decision}`,
+          error: (err) => err.response?.data?.message || "Failed to process proposal review.",
+        });
         setProposals((prev) => prev.map((p) => (p.id === id ? updated : p)));
         queryClient.invalidateQueries({ queryKey: ["proposals"] });
-        addToast(
-          decision === "approved" ? "success" : decision === "changes_requested" ? "warning" : "error",
-          `Proposal ${id} decision: ${decision}`
-        );
-      } catch (err: any) {
-        addToast("error", err.response?.data?.message || "Failed to process proposal review.");
+      } catch {
+        // Sileo reports the rejected action.
       }
     },
-    [queryClient, addToast]
+    [queryClient, toastPromise]
   );
 
   const startResearch = useCallback(async (id: string) => {
     try {
-      const updated = await proposalService.startResearch(id);
+      const updated = await toastPromise(proposalService.startResearch(id), {
+        loading: "Starting research...",
+        success: "Research session initiated.",
+        error: (err) => err.response?.data?.message || "Failed to start research.",
+      });
       setProposals((prev) => prev.map((p) => (p.id === id ? updated : p)));
       queryClient.invalidateQueries({ queryKey: ["proposals"] });
-      addToast("success", "Research session initiated.");
-    } catch (err: any) {
-      addToast("error", err.response?.data?.message || "Failed to start research.");
+    } catch {
+      // Sileo reports the rejected action.
     }
-  }, [queryClient, addToast]);
+  }, [queryClient, toastPromise]);
 
   // Deliverable Actions
   const addDeliverable = useCallback(
     async (proposalId: string, deliverableData: Partial<Deliverable>) => {
       try {
-        const created = await proposalService.addDeliverable(proposalId, deliverableData);
+        const created = await toastPromise(proposalService.addDeliverable(proposalId, deliverableData), {
+          loading: "Adding deliverable...",
+          success: "Deliverable added to proposal.",
+          error: (err) => err.response?.data?.message || "Failed to add deliverable.",
+        });
         setProposals((prev) =>
           prev.map((p) => (p.id === proposalId ? { ...p, deliverables: [...(p.deliverables || []), created] } : p))
         );
         queryClient.invalidateQueries({ queryKey: ["deliverables"] });
         queryClient.invalidateQueries({ queryKey: ["proposals"] });
-        addToast("success", `Deliverable added to proposal.`);
-      } catch (err: any) {
-        addToast("error", err.response?.data?.message || "Failed to add deliverable.");
+      } catch {
+        // Sileo reports the rejected action.
       }
     },
-    [queryClient, addToast]
+    [queryClient, toastPromise]
   );
 
   const submitDeliverableArtifact = useCallback(
     async (deliverableId: string, artifactUrl: string, notes: string) => {
       try {
-        const updatedDeliverable = await proposalService.submitDeliverableArtifact(deliverableId, artifactUrl, notes);
+        const updatedDeliverable = await toastPromise(
+          proposalService.submitDeliverableArtifact(deliverableId, artifactUrl, notes),
+          {
+            loading: "Submitting artifact version...",
+            success: "Deliverable artifact version submitted successfully.",
+            error: (err) => err.response?.data?.message || "Failed to submit artifact.",
+          }
+        );
         setProposals((prev) =>
           prev.map((p) => {
             const hasDel = (p.deliverables || []).some((d) => d.id === deliverableId);
@@ -874,88 +877,106 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
         );
         queryClient.invalidateQueries({ queryKey: ["deliverables"] });
         queryClient.invalidateQueries({ queryKey: ["proposals"] });
-        addToast("success", "Deliverable artifact version submitted successfully.");
-      } catch (err: any) {
-        addToast("error", err.response?.data?.message || "Failed to submit artifact.");
+      } catch {
+        // Sileo reports the rejected action.
       }
     },
-    [queryClient, addToast]
+    [queryClient, toastPromise]
   );
 
   const requestExtension = useCallback(
     async (proposalId: string, requestedDate: string, reason: string) => {
       try {
-        const updated = await proposalService.requestExtension(proposalId, requestedDate, reason);
+        const updated = await toastPromise(proposalService.requestExtension(proposalId, requestedDate, reason), {
+          loading: "Requesting deadline extension...",
+          success: "Deadline extension requested.",
+          error: (err) => err.response?.data?.message || "Failed to request extension.",
+        });
         setProposals((prev) => prev.map((p) => (p.id === proposalId ? updated : p)));
         queryClient.invalidateQueries({ queryKey: ["proposals"] });
-        addToast("warning", "Deadline extension requested.");
-      } catch (err: any) {
-        addToast("error", err.response?.data?.message || "Failed to request extension.");
+      } catch {
+        // Sileo reports the rejected action.
       }
     },
-    [queryClient, addToast]
+    [queryClient, toastPromise]
   );
 
   const adminResetExtension = useCallback(
     async (proposalId: string, newDeadline: string, note: string) => {
       try {
-        const updated = await proposalService.adminResetExtension(proposalId, newDeadline, note);
+        const updated = await toastPromise(proposalService.adminResetExtension(proposalId, newDeadline, note), {
+          loading: "Resetting extension allowance...",
+          success: "Admin extension reset applied.",
+          error: (err) => err.response?.data?.message || "Failed to reset extension.",
+        });
         setProposals((prev) => prev.map((p) => (p.id === proposalId ? updated : p)));
         queryClient.invalidateQueries({ queryKey: ["proposals"] });
-        addToast("success", "Admin extension reset applied.");
-      } catch (err: any) {
-        addToast("error", err.response?.data?.message || "Failed to reset extension.");
+      } catch {
+        // Sileo reports the rejected action.
       }
     },
-    [queryClient, addToast]
+    [queryClient, toastPromise]
   );
 
   const requestDeleteProposal = useCallback(
     async (proposalId: string, reason: string) => {
       try {
-        const updated = await proposalService.requestDeletion(proposalId, reason);
+        const updated = await toastPromise(proposalService.requestDeletion(proposalId, reason), {
+          loading: "Submitting deletion request...",
+          success: "Deletion request submitted for administrative review.",
+          error: (err) => err.response?.data?.message || "Failed to submit deletion request.",
+        });
         setProposals((prev) => prev.map((p) => (p.id === proposalId ? updated : p)));
         queryClient.invalidateQueries({ queryKey: ["proposals"] });
-        addToast("info", "Deletion request submitted for administrative review.");
-      } catch (err: any) {
-        addToast("error", err.response?.data?.message || "Failed to submit deletion request.");
+      } catch {
+        // Sileo reports the rejected action.
       }
     },
-    [queryClient, addToast]
+    [queryClient, toastPromise]
   );
 
   const approveDeleteProposal = useCallback(
     async (proposalId: string, reviewNotes?: string) => {
       try {
-        await proposalService.approveDeletion(proposalId, reviewNotes);
+        await toastPromise(proposalService.approveDeletion(proposalId, reviewNotes), {
+          loading: `Deleting proposal ${proposalId}...`,
+          success: `Proposal ${proposalId} permanently deleted.`,
+          error: (err) => err.response?.data?.message || "Failed to delete proposal.",
+        });
         setProposals((prev) => prev.filter((p) => p.id !== proposalId));
         queryClient.invalidateQueries({ queryKey: ["proposals"] });
-        addToast("success", `Proposal ${proposalId} permanently deleted.`);
-      } catch (err: any) {
-        addToast("error", err.response?.data?.message || "Failed to delete proposal.");
+      } catch {
+        // Sileo reports the rejected action.
       }
     },
-    [queryClient, addToast]
+    [queryClient, toastPromise]
   );
 
   const rejectDeleteProposal = useCallback(
     async (proposalId: string, reviewNotes?: string) => {
       try {
-        const updated = await proposalService.rejectDeletion(proposalId, reviewNotes);
+        const updated = await toastPromise(proposalService.rejectDeletion(proposalId, reviewNotes), {
+          loading: "Rejecting deletion request...",
+          success: "Deletion request rejected.",
+          error: (err) => err.response?.data?.message || "Failed to reject deletion request.",
+        });
         setProposals((prev) => prev.map((p) => (p.id === proposalId ? updated : p)));
         queryClient.invalidateQueries({ queryKey: ["proposals"] });
-        addToast("info", "Deletion request rejected.");
-      } catch (err: any) {
-        addToast("error", err.response?.data?.message || "Failed to reject deletion request.");
+      } catch {
+        // Sileo reports the rejected action.
       }
     },
-    [queryClient, addToast]
+    [queryClient, toastPromise]
   );
 
   const updateDeliverable = useCallback(
     async (proposalId: string, deliverableId: string, data: Partial<Deliverable>) => {
       try {
-        const updated = await proposalService.updateDeliverable(proposalId, deliverableId, data);
+        const updated = await toastPromise(proposalService.updateDeliverable(proposalId, deliverableId, data), {
+          loading: "Updating deliverable...",
+          success: "Deliverable updated successfully.",
+          error: (err) => err.response?.data?.message || "Failed to update deliverable.",
+        });
         setProposals((prev) =>
           prev.map((p) => {
             if (p.id !== proposalId) return p;
@@ -965,18 +986,21 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
         );
         queryClient.invalidateQueries({ queryKey: ["deliverables"] });
         queryClient.invalidateQueries({ queryKey: ["proposals"] });
-        addToast("success", "Deliverable updated successfully.");
-      } catch (err: any) {
-        addToast("error", err.response?.data?.message || "Failed to update deliverable.");
+      } catch {
+        // Sileo reports the rejected action.
       }
     },
-    [queryClient, addToast]
+    [queryClient, toastPromise]
   );
 
   const deleteDeliverable = useCallback(
     async (proposalId: string, deliverableId: string) => {
       try {
-        await proposalService.deleteDeliverable(proposalId, deliverableId);
+        await toastPromise(proposalService.deleteDeliverable(proposalId, deliverableId), {
+          loading: "Deleting deliverable...",
+          success: "Deliverable deleted.",
+          error: (err) => err.response?.data?.message || "Failed to delete deliverable.",
+        });
         setProposals((prev) =>
           prev.map((p) => {
             if (p.id !== proposalId) return p;
@@ -986,12 +1010,11 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
         );
         queryClient.invalidateQueries({ queryKey: ["deliverables"] });
         queryClient.invalidateQueries({ queryKey: ["proposals"] });
-        addToast("info", "Deliverable deleted.");
-      } catch (err: any) {
-        addToast("error", err.response?.data?.message || "Failed to delete deliverable.");
+      } catch {
+        // Sileo reports the rejected action.
       }
     },
-    [queryClient, addToast]
+    [queryClient, toastPromise]
   );
 
   const updateQuizQuestion = useCallback(
@@ -1035,182 +1058,164 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
   );
 
   const updatePeerFeedback = useCallback(
-    (feedbackId: string, data: Partial<PeerFeedback>) => {
-      setPeerFeedbacks((prev) =>
-        prev.map((f) => {
-          if (f.id !== feedbackId) return f;
-          return {
-            ...f,
-            ...data,
-            updatedAt: new Date().toISOString(),
-          };
-        })
-      );
-      addToast("success", "Peer feedback updated successfully.");
+    async (feedbackId: string, data: Partial<PeerFeedback>) => {
+      try {
+        const updated = await toastPromise(feedbackService.updatePeerFeedback(feedbackId, data), {
+          loading: "Updating peer feedback...",
+          success: "Peer feedback updated successfully.",
+          error: (err) => err.response?.data?.message || "Failed to update peer feedback.",
+        });
+        setPeerFeedbacks((prev) => prev.map((item) => (item.id === feedbackId ? updated : item)));
+      } catch {
+        // Sileo reports the rejected action.
+      }
     },
-    [addToast]
+    [toastPromise]
   );
 
   const deletePeerFeedback = useCallback(
-    (feedbackId: string) => {
-      setPeerFeedbacks((prev) => prev.filter((f) => f.id !== feedbackId));
-      addToast("info", "Peer feedback deleted.");
+    async (feedbackId: string) => {
+      try {
+        await toastPromise(feedbackService.deletePeerFeedback(feedbackId), {
+          loading: "Deleting peer feedback...",
+          success: "Peer feedback deleted.",
+          error: (err) => err.response?.data?.message || "Failed to delete peer feedback.",
+        });
+        setPeerFeedbacks((prev) => prev.filter((item) => item.id !== feedbackId));
+      } catch {
+        // Sileo reports the rejected action.
+      }
     },
-    [addToast]
+    [toastPromise]
   );
 
   // Presentation Actions
   const schedulePresentation = useCallback(
-    (presentationData: Partial<Presentation>): Presentation => {
-      const optimisticPres: Presentation = {
-        id: `PRES-2026-PENDING`,
-        proposalId: presentationData.proposalId || "",
-        title: presentationData.title || "Technical Showcase",
-        presenter: currentUser!,
-        category: presentationData.category || "Engineering",
-        status: "scheduled",
-        startsAt: presentationData.startsAt || new Date().toISOString(),
-        durationMinutes: presentationData.durationMinutes || 45,
-        timezone: "Europe/London",
-        locationType: presentationData.locationType || "hybrid",
-        location: presentationData.location || "Auditorium A",
-        meetingUrl: presentationData.meetingUrl || "https://meet.google.com/birtu-pres",
-        capacity: presentationData.capacity || 100,
-        attendeeCount: 1,
-        agenda: presentationData.agenda || [],
-      };
-
-      setPresentations((prev) => [optimisticPres, ...prev]);
-
-      presentationService.schedulePresentation(presentationData).then((created) => {
-        setPresentations((prev) => [created, ...prev.filter((p) => p.id !== optimisticPres.id)]);
-        queryClient.invalidateQueries({ queryKey: ["presentations"] });
-        addToast("success", `Presentation ${created.id} scheduled successfully.`);
-      }).catch((err) => {
-        setPresentations((prev) => prev.filter((p) => p.id !== optimisticPres.id));
-        addToast("error", err.response?.data?.message || "Failed to schedule presentation.");
+    async (presentationData: Partial<Presentation>): Promise<Presentation> => {
+      const created = await toastPromise(presentationService.schedulePresentation(presentationData), {
+        loading: "Scheduling presentation...",
+        success: (presentation) => `Presentation ${presentation.id} scheduled successfully.`,
+        error: (err) => err.response?.data?.message || "Failed to schedule presentation.",
       });
-
-      return optimisticPres;
+      setPresentations((prev) => [created, ...prev]);
+      queryClient.invalidateQueries({ queryKey: ["presentations"] });
+      return created;
     },
-    [currentUser, queryClient, addToast]
+    [queryClient, toastPromise]
   );
 
   const updateAgenda = useCallback(
     async (presentationId: string, agendaItems: Presentation["agenda"]) => {
       try {
-        const updated = await presentationService.updateAgenda(presentationId, agendaItems || []);
+        const updated = await toastPromise(presentationService.updateAgenda(presentationId, agendaItems || []), {
+          loading: "Updating presentation agenda...",
+          success: "Presentation agenda updated.",
+          error: (err) => err.response?.data?.message || "Failed to update agenda.",
+        });
         setPresentations((prev) => prev.map((p) => (p.id === presentationId ? updated : p)));
         queryClient.invalidateQueries({ queryKey: ["presentations"] });
-        addToast("info", "Presentation agenda updated.");
-      } catch (err: any) {
-        addToast("error", err.response?.data?.message || "Failed to update agenda.");
+      } catch {
+        // Sileo reports the rejected action.
       }
     },
-    [queryClient, addToast]
+    [queryClient, toastPromise]
   );
 
   const setPresentationLive = useCallback(
     async (presentationId: string) => {
       try {
-        const updated = await presentationService.setPresentationLive(presentationId);
+        const updated = await toastPromise(presentationService.setPresentationLive(presentationId), {
+          loading: "Starting live presentation...",
+          success: "Presentation is now live.",
+          error: (err) => err.response?.data?.message || "Failed to start live session.",
+        });
         setPresentations((prev) => prev.map((p) => (p.id === presentationId ? updated : p)));
         queryClient.invalidateQueries({ queryKey: ["presentations"] });
-        addToast("warning", "Presentation is now LIVE!");
-      } catch (err: any) {
-        addToast("error", err.response?.data?.message || "Failed to start live session.");
+      } catch {
+        // Sileo reports the rejected action.
       }
     },
-    [queryClient, addToast]
+    [queryClient, toastPromise]
   );
 
   const endPresentation = useCallback(
     async (presentationId: string, recordingUrl?: string) => {
       try {
-        const updated = await presentationService.endPresentation(presentationId, recordingUrl);
+        const updated = await toastPromise(presentationService.endPresentation(presentationId, recordingUrl), {
+          loading: "Completing presentation...",
+          success: "Presentation marked as completed.",
+          error: (err) => err.response?.data?.message || "Failed to complete presentation.",
+        });
         setPresentations((prev) => prev.map((p) => (p.id === presentationId ? updated : p)));
         queryClient.invalidateQueries({ queryKey: ["presentations"] });
-        addToast("success", "Presentation marked as COMPLETED.");
-      } catch (err: any) {
-        addToast("error", err.response?.data?.message || "Failed to complete presentation.");
+      } catch {
+        // Sileo reports the rejected action.
       }
     },
-    [queryClient, addToast]
+    [queryClient, toastPromise]
   );
 
   // Quiz Actions
   const createQuiz = useCallback(
-    (quizData: Partial<Quiz>): Quiz => {
-      const optimisticQuiz: Quiz = {
-        id: `QUIZ-2026-PENDING`,
-        presentationId: quizData.presentationId || "",
-        title: quizData.title || "Technical Quiz",
-        instructions: quizData.instructions || "",
-        category: quizData.category || "Engineering",
-        status: "draft",
-        passingScorePercent: quizData.passingScorePercent || 80,
-        highScoreThresholdPercent: 95,
-        opensAt: new Date().toISOString(),
-        closesAt: new Date(Date.now() + 7 * 86400000).toISOString(),
-        timeLimitMinutes: 15,
-        maxAttempts: 2,
-        competencyBoostEnabled: true,
-        questions: quizData.questions || [],
-      };
-
-      setQuizzes((prev) => [optimisticQuiz, ...prev]);
-
-      quizService.createQuiz(quizData).then((created) => {
-        setQuizzes((prev) => [created, ...prev.filter((q) => q.id !== optimisticQuiz.id)]);
-        queryClient.invalidateQueries({ queryKey: ["quizzes"] });
-        addToast("success", `Quiz ${created.id} created successfully.`);
-      }).catch((err) => {
-        setQuizzes((prev) => prev.filter((q) => q.id !== optimisticQuiz.id));
-        addToast("error", err.response?.data?.message || "Failed to create quiz.");
+    async (quizData: Partial<Quiz>): Promise<Quiz> => {
+      const created = await toastPromise(quizService.createQuiz(quizData), {
+        loading: "Creating quiz...",
+        success: (quiz) => `Quiz ${quiz.id} created successfully.`,
+        error: (err) => err.response?.data?.message || "Failed to create quiz.",
       });
-
-      return optimisticQuiz;
+      setQuizzes((prev) => [created, ...prev]);
+      queryClient.invalidateQueries({ queryKey: ["quizzes"] });
+      return created;
     },
-    [queryClient, addToast]
+    [queryClient, toastPromise]
   );
 
   const publishQuiz = useCallback(
     async (quizId: string) => {
       try {
-        const updated = await quizService.publishQuiz(quizId);
+        const updated = await toastPromise(quizService.publishQuiz(quizId), {
+          loading: `Publishing quiz ${quizId}...`,
+          success: `Quiz ${quizId} published.`,
+          error: (err) => err.response?.data?.message || "Failed to publish quiz.",
+        });
         setQuizzes((prev) => prev.map((q) => (q.id === quizId ? updated : q)));
-        addToast("success", `Quiz ${quizId} published!`);
-      } catch (err: any) {
-        addToast("error", err.response?.data?.message || "Failed to publish quiz.");
+      } catch {
+        // Sileo reports the rejected action.
       }
     },
-    [addToast]
+    [toastPromise]
   );
 
   const deleteQuiz = useCallback(
     async (quizId: string) => {
       try {
-        await quizService.deleteQuiz(quizId);
+        await toastPromise(quizService.deleteQuiz(quizId), {
+          loading: `Deleting quiz ${quizId}...`,
+          success: `Quiz ${quizId} deleted.`,
+          error: (err) => err.response?.data?.message || "Failed to delete quiz.",
+        });
         setQuizzes((prev) => prev.filter((q) => q.id !== quizId));
-        addToast("info", `Quiz ${quizId} deleted.`);
-      } catch (err: any) {
-        addToast("error", err.response?.data?.message || "Failed to delete quiz.");
+      } catch {
+        // Sileo reports the rejected action.
       }
     },
-    [addToast]
+    [toastPromise]
   );
 
   const updateQuiz = useCallback(
     async (quizId: string, quizData: Partial<Quiz>) => {
       try {
-        const updated = await quizService.updateQuiz(quizId, quizData);
+        const updated = await toastPromise(quizService.updateQuiz(quizId, quizData), {
+          loading: "Updating quiz...",
+          success: "Quiz updated successfully.",
+          error: (err) => err.response?.data?.message || "Failed to update quiz.",
+        });
         setQuizzes((prev) => prev.map((q) => (q.id === quizId ? updated : q)));
-        addToast("success", "Quiz updated successfully.");
-      } catch (err: any) {
-        addToast("error", err.response?.data?.message || "Failed to update quiz.");
+      } catch {
+        // Sileo reports the rejected action.
       }
     },
-    [addToast]
+    [toastPromise]
   );
 
   const addQuizQuestion = useCallback(
@@ -1226,48 +1231,38 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
   );
 
   const submitQuiz = useCallback(
-    (quizId: string, answers: Record<string, string>): QuizSubmission => {
-      const optimisticSub: QuizSubmission = {
-        id: `sub_${Date.now()}`,
-        quizId,
-        userId: currentUser?.id || "usr_001",
-        userName: currentUser?.name || "Alex Rivera",
-        scorePercent: 100,
-        passed: true,
-        submittedAt: new Date().toISOString(),
-        answers,
-        competencyBoostEarned: 12.5,
-      };
-
-      quizService.submitQuiz(quizId, answers).then((submission) => {
-        setQuizSubmissions((prev) => [submission, ...prev]);
-        queryClient.invalidateQueries({ queryKey: ["competency"] });
-        if (submission.passed) {
-          addToast("success", `Quiz passed! Score: ${submission.scorePercent}%. Competency boost +${submission.competencyBoostEarned} awarded!`);
-        } else {
-          addToast("error", `Quiz failed. Score: ${submission.scorePercent}%.`);
-        }
-      }).catch((err) => {
-        addToast("error", err.response?.data?.message || "Quiz submission failed.");
+    async (quizId: string, answers: Record<string, string>): Promise<QuizSubmission> => {
+      const submission = await toastPromise(quizService.submitQuiz(quizId, answers), {
+        loading: "Submitting quiz answers...",
+        success: (result) =>
+          result.passed
+            ? `Quiz passed with ${result.scorePercent}%. Competency boost +${result.competencyBoostEarned} awarded.`
+            : `Quiz completed with ${result.scorePercent}%.`,
+        error: (err) => err.response?.data?.message || "Quiz submission failed.",
       });
-
-      return optimisticSub;
+      setQuizSubmissions((prev) => [submission, ...prev]);
+      queryClient.invalidateQueries({ queryKey: ["competency"] });
+      return submission;
     },
-    [currentUser, queryClient, addToast]
+    [queryClient, toastPromise]
   );
 
   // Peer Feedback Actions
   const submitPeerFeedback = useCallback(
-    async (feedbackData: Omit<PeerFeedback, "id" | "createdAt">) => {
+    async (feedbackData: Partial<PeerFeedback> & Pick<PeerFeedback, "presentationId">) => {
       try {
-        const created = await feedbackService.submitPeerFeedback(feedbackData);
+        const created = await toastPromise(feedbackService.submitPeerFeedback(feedbackData), {
+          loading: "Submitting peer feedback...",
+          success: "Peer feedback submitted successfully.",
+          error: (err) => err.response?.data?.message || "Failed to submit peer feedback.",
+        });
         setPeerFeedbacks((prev) => [created, ...prev]);
-        addToast("success", "Peer feedback submitted successfully.");
-      } catch (err: any) {
-        addToast("error", err.response?.data?.message || "Failed to submit peer feedback.");
+      } catch (error) {
+        // Sileo reports the rejected action.
+        throw error;
       }
     },
-    [addToast]
+    [toastPromise]
   );
 
   return (
@@ -1292,13 +1287,10 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
         competencyRecords,
         auditLogs,
         notifications,
-        toasts,
         users,
         bookmarkedIds,
         addToast,
-        updateToast,
         toastPromise,
-        removeToast,
         toggleBookmark,
         isBookmarked,
         markNotificationRead,

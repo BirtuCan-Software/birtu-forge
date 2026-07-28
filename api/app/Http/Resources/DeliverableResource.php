@@ -9,7 +9,7 @@ class DeliverableResource extends JsonResource
 {
     public function toArray(Request $request): array
     {
-        $currentVer = $this->versions->first();
+        $currentVer = $this->relationLoaded('versions') ? $this->versions->first() : null;
 
         return [
             'id' => $this->id,

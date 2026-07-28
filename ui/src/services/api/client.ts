@@ -1,4 +1,5 @@
 import axios from "axios";
+import { storage } from "../../lib/storage";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:8000/api";
 export const APP_BASE_URL = API_URL.replace(/\/api\/?$/, "");
@@ -10,12 +11,13 @@ export const apiClient = axios.create({
     Accept: "application/json",
   },
   withCredentials: true,
+  timeout: 15_000,
 });
 
 // Attach the saved access token to signed-in requests.
 apiClient.interceptors.request.use(
   (config) => {
-    const token = localStorage.getItem("birtucan_token");
+    const token = storage.get("birtucan_token");
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
@@ -29,8 +31,8 @@ apiClient.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error.response && error.response.status === 401) {
-      localStorage.removeItem("birtucan_token");
-      localStorage.removeItem("birtucan_user");
+      storage.remove("birtucan_token");
+      storage.remove("birtucan_user");
       if (window.location.hash !== "#/login" && !window.location.hash.startsWith("#/login")) {
         window.location.hash = "#/login";
       }

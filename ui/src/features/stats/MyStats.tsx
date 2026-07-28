@@ -68,8 +68,10 @@ export const MyStats: FC<MyStatsProps> = ({ userId }) => {
 
   const userProposals = proposals.filter((p) => p.owner?.id === user?.id);
   const competency = (user?.id ? competencyRecords[user.id] : null) || {
+    userId: user.id,
     overallScore: 0,
     categories: [],
+    updatedAt: new Date(0).toISOString(),
   };
 
   const userSubmissions = quizSubmissions.filter((s) => s.userId === user?.id);

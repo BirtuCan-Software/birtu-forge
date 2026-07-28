@@ -8,10 +8,16 @@ use App\Models\Presentation;
 use App\Services\AuditLogService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class PresentationController extends Controller
 {
+    private function canManage(Request $request, Presentation $presentation): bool
+    {
+        return $request->user()->role === 'admin' || $presentation->presenter_id === $request->user()->id;
+    }
+
     public function index(Request $request): JsonResponse
     {
         $query = Presentation::with(['presenter', 'agenda']);
@@ -32,7 +38,7 @@ class PresentationController extends Controller
             $query->where('category', $request->category);
         }
 
-        $limit = $request->integer('limit', 10);
+        $limit = min(100, max(1, $request->integer('limit', 10)));
         $presentations = $query->orderBy('starts_at', 'asc')->paginate($limit);
 
         return response()->json([
@@ -69,7 +75,7 @@ class PresentationController extends Controller
             'capacity' => 'nullable|integer',
         ]);
 
-        $nextId = 'PRES-2026-0'.rand(10, 99);
+        $nextId = 'PRES-'.now()->year.'-'.Str::upper(Str::random(8));
 
         $presentation = Presentation::create([
             'id' => $nextId,
@@ -120,6 +126,9 @@ class PresentationController extends Controller
         if (!$presentation) {
             return response()->json(['message' => 'Presentation not found'], 404);
         }
+        if (!$this->canManage($request, $presentation)) {
+            return response()->json(['message' => 'You cannot modify this presentation.'], 403);
+        }
 
         $validated = $request->validate([
             'agenda' => 'required|array',
@@ -129,18 +138,20 @@ class PresentationController extends Controller
             'agenda.*.completed' => 'nullable|boolean',
         ]);
 
-        AgendaItem::where('presentation_id', $id)->delete();
+        DB::transaction(function () use ($id, $validated) {
+            AgendaItem::where('presentation_id', $id)->delete();
 
-        foreach ($validated['agenda'] as $idx => $ag) {
-            AgendaItem::create([
-                'id' => $ag['id'] ?? ('ag_'.Str::random(5)),
-                'presentation_id' => $id,
-                'title' => $ag['title'],
-                'duration_minutes' => $ag['durationMinutes'],
-                'description' => $ag['description'] ?? '',
-                'completed' => $ag['completed'] ?? false,
-            ]);
-        }
+            foreach ($validated['agenda'] as $ag) {
+                AgendaItem::create([
+                    'id' => $ag['id'] ?? ('ag_'.Str::random(5)),
+                    'presentation_id' => $id,
+                    'title' => $ag['title'],
+                    'duration_minutes' => $ag['durationMinutes'],
+                    'description' => $ag['description'] ?? '',
+                    'completed' => $ag['completed'] ?? false,
+                ]);
+            }
+        });
 
         $presentation->load(['presenter', 'agenda']);
 
@@ -153,6 +164,9 @@ class PresentationController extends Controller
 
         if (!$presentation) {
             return response()->json(['message' => 'Presentation not found'], 404);
+        }
+        if (!$this->canManage($request, $presentation)) {
+            return response()->json(['message' => 'You cannot start this presentation.'], 403);
         }
 
         $presentation->update(['status' => 'live']);
@@ -177,6 +191,9 @@ class PresentationController extends Controller
 
         if (!$presentation) {
             return response()->json(['message' => 'Presentation not found'], 404);
+        }
+        if (!$this->canManage($request, $presentation)) {
+            return response()->json(['message' => 'You cannot end this presentation.'], 403);
         }
 
         $recordingUrl = $request->input('recordingUrl', $presentation->recording_url ?: 'https://birtucan-internal.s3.amazonaws.com/recordings/demo.mp4');

@@ -52,7 +52,7 @@ export const ProposalEdit: FC<ProposalEditProps> = ({ proposalId }) => {
       setDifficulty(proposal.difficulty || "intermediate");
       setTagInput((proposal.tags || []).join(", "));
       setProblemStatement(proposal.problemStatement || "");
-      setOutcomes((proposal.expectedOutcomes || proposal.targetOutcomes || []).join("\n"));
+      setOutcomes((proposal.expectedOutcomes || []).join("\n"));
       setScope(proposal.scope || "");
       setOutOfScope(proposal.outOfScope || "");
       setTimeEstimate(proposal.timeEstimate || "20 hours");
@@ -149,7 +149,7 @@ export const ProposalEdit: FC<ProposalEditProps> = ({ proposalId }) => {
     return null;
   };
 
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (isSubmitting) return;
 
@@ -201,7 +201,7 @@ export const ProposalEdit: FC<ProposalEditProps> = ({ proposalId }) => {
           };
         });
 
-      updateProposal(proposal.id, {
+      const saved = await updateProposal(proposal.id, {
         title: title.trim(),
         category,
         difficulty,
@@ -218,7 +218,7 @@ export const ProposalEdit: FC<ProposalEditProps> = ({ proposalId }) => {
         deliverables: formattedDeliverables,
       });
 
-      navigate(`/proposals/${proposal.id}`);
+      if (saved) navigate(`/proposals/${proposal.id}`);
     } finally {
       setIsSubmitting(false);
     }

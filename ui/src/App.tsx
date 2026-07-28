@@ -1,30 +1,37 @@
-import { FC } from "react";
+import { lazy, Suspense } from "react";
 import { useAppStore } from "./stores/useAppStore";
 import { AppShell } from "./layouts/AppShell";
-import { PersonalDashboard } from "./features/dashboard/PersonalDashboard";
-import { OrganizationDashboard } from "./features/dashboard/OrganizationDashboard";
-import { ProposalList } from "./features/proposals/ProposalList";
-import { ProposalCreate } from "./features/proposals/ProposalCreate";
-import { ProposalEdit } from "./features/proposals/ProposalEdit";
-import { ProposalDetail } from "./features/proposals/ProposalDetail";
-import { ProposalReview } from "./features/proposals/ProposalReview";
-import { DeliverablesView } from "./features/deliverables/DeliverablesView";
-import { PresentationsView } from "./features/presentations/PresentationsView";
-import { SchedulePresentation } from "./features/presentations/SchedulePresentation";
-import { PresentationDetail } from "./features/presentations/PresentationDetail";
-import { QuizTaking } from "./features/assessments/QuizTaking";
-import { PeerFeedbackForm } from "./features/assessments/PeerFeedbackForm";
-import { KnowledgeLibrary } from "./features/library/KnowledgeLibrary";
-import { BookmarksView } from "./features/bookmarks/BookmarksView";
-import { PersonalCompetency } from "./features/competency/PersonalCompetency";
-import { MyStats } from "./features/stats/MyStats";
-import { UserManagement } from "./features/admin/UserManagement";
-import { CategoryTaxonomy } from "./features/admin/CategoryTaxonomy";
-import { SystemAuditLogs } from "./features/admin/SystemAuditLogs";
-import { SettingsView } from "./features/settings/SettingsView";
-import { NotFoundView } from "./components/NotFoundView";
-import { LoginPage } from "./features/auth/LoginPage";
 import { Loader2 } from "lucide-react";
+
+const PersonalDashboard = lazy(() => import("./features/dashboard/PersonalDashboard").then((m) => ({ default: m.PersonalDashboard })));
+const OrganizationDashboard = lazy(() => import("./features/dashboard/OrganizationDashboard").then((m) => ({ default: m.OrganizationDashboard })));
+const ProposalList = lazy(() => import("./features/proposals/ProposalList").then((m) => ({ default: m.ProposalList })));
+const ProposalCreate = lazy(() => import("./features/proposals/ProposalCreate").then((m) => ({ default: m.ProposalCreate })));
+const ProposalEdit = lazy(() => import("./features/proposals/ProposalEdit").then((m) => ({ default: m.ProposalEdit })));
+const ProposalDetail = lazy(() => import("./features/proposals/ProposalDetail").then((m) => ({ default: m.ProposalDetail })));
+const ProposalReview = lazy(() => import("./features/proposals/ProposalReview").then((m) => ({ default: m.ProposalReview })));
+const DeliverablesView = lazy(() => import("./features/deliverables/DeliverablesView").then((m) => ({ default: m.DeliverablesView })));
+const PresentationsView = lazy(() => import("./features/presentations/PresentationsView").then((m) => ({ default: m.PresentationsView })));
+const SchedulePresentation = lazy(() => import("./features/presentations/SchedulePresentation").then((m) => ({ default: m.SchedulePresentation })));
+const PresentationDetail = lazy(() => import("./features/presentations/PresentationDetail").then((m) => ({ default: m.PresentationDetail })));
+const QuizTaking = lazy(() => import("./features/assessments/QuizTaking").then((m) => ({ default: m.QuizTaking })));
+const PeerFeedbackForm = lazy(() => import("./features/assessments/PeerFeedbackForm").then((m) => ({ default: m.PeerFeedbackForm })));
+const KnowledgeLibrary = lazy(() => import("./features/library/KnowledgeLibrary").then((m) => ({ default: m.KnowledgeLibrary })));
+const BookmarksView = lazy(() => import("./features/bookmarks/BookmarksView").then((m) => ({ default: m.BookmarksView })));
+const PersonalCompetency = lazy(() => import("./features/competency/PersonalCompetency").then((m) => ({ default: m.PersonalCompetency })));
+const MyStats = lazy(() => import("./features/stats/MyStats").then((m) => ({ default: m.MyStats })));
+const UserManagement = lazy(() => import("./features/admin/UserManagement").then((m) => ({ default: m.UserManagement })));
+const CategoryTaxonomy = lazy(() => import("./features/admin/CategoryTaxonomy").then((m) => ({ default: m.CategoryTaxonomy })));
+const SystemAuditLogs = lazy(() => import("./features/admin/SystemAuditLogs").then((m) => ({ default: m.SystemAuditLogs })));
+const SettingsView = lazy(() => import("./features/settings/SettingsView").then((m) => ({ default: m.SettingsView })));
+const NotFoundView = lazy(() => import("./components/NotFoundView").then((m) => ({ default: m.NotFoundView })));
+const LoginPage = lazy(() => import("./features/auth/LoginPage").then((m) => ({ default: m.LoginPage })));
+
+const PageLoader = () => (
+  <div className="min-h-[50vh] w-full flex items-center justify-center">
+    <Loader2 className="h-7 w-7 text-[var(--tangelo-500)] animate-spin" aria-label="Loading page" />
+  </div>
+);
 
 export default function App() {
   const { activeRoute, activeRole, isAuthenticated, isAuthLoading } = useAppStore();
@@ -39,7 +46,7 @@ export default function App() {
   }
 
   if (!isAuthenticated) {
-    return <LoginPage />;
+    return <Suspense fallback={<PageLoader />}><LoginPage /></Suspense>;
   }
 
   const renderView = () => {
@@ -61,6 +68,7 @@ export default function App() {
       return <ProposalEdit proposalId={id} />;
     }
     if (activeRoute.startsWith("/proposals/") && activeRoute.endsWith("/review")) {
+      if (activeRole !== "admin") return <NotFoundView path={activeRoute} />;
       const id = activeRoute.split("/")[2];
       return <ProposalReview proposalId={id} />;
     }
@@ -111,19 +119,18 @@ export default function App() {
     }
 
     // Admin Routes
+    if (activeRoute.startsWith("/admin/") && activeRole !== "admin") {
+      return <NotFoundView path={activeRoute} />;
+    }
     if (activeRoute === "/admin/users") return <UserManagement />;
     if (activeRoute === "/admin/categories") return <CategoryTaxonomy />;
     if (activeRoute === "/admin/audit") return <SystemAuditLogs />;
 
     // Fallback 404 Page for any unrecognized route
-    return { isNotFound: true, path: activeRoute };
+    return <NotFoundView path={activeRoute} />;
   };
 
   const view = renderView();
 
-  if ("isNotFound" in view && view.isNotFound) {
-    return <NotFoundView path={view.path} />;
-  }
-
-  return <AppShell>{view}</AppShell>;
+  return <AppShell><Suspense fallback={<PageLoader />}>{view}</Suspense></AppShell>;
 }

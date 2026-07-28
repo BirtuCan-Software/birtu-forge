@@ -3,7 +3,7 @@ import { ProposalStatus, DeliverableStatus } from "../../types";
 import { getProposalStatusColor, getProposalStatusLabel, getDeliverableStatusLabel } from "../../utils/format";
 
 interface StatusBadgeProps {
-  status: ProposalStatus | DeliverableStatus | "scheduled" | "live" | "completed" | "cancelled" | "published" | "draft" | "closed";
+  status: ProposalStatus | DeliverableStatus | "scheduled" | "live" | "completed" | "cancelled" | "published" | "draft" | "open" | "closed";
   type?: "proposal" | "deliverable" | "presentation" | "quiz";
   size?: "sm" | "md";
   className?: string;

@@ -117,7 +117,7 @@ export const ProposalPresentationTab: FC<ProposalPresentationTabProps> = ({
     );
   }
 
-  const isLive = presentation.status === "in_progress" || presentation.status === "live";
+  const isLive = presentation.status === "live";
 
   return (
     <div className="space-y-6">

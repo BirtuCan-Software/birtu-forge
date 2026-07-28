@@ -29,7 +29,7 @@ class UserController extends Controller
             });
         }
 
-        $limit = $request->integer('limit', 5);
+        $limit = min(100, max(1, $request->integer('limit', 5)));
         $users = $query->orderBy('created_at', 'desc')->paginate($limit);
 
         return response()->json([

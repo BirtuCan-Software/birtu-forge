@@ -35,7 +35,6 @@ import {
 import { useAppStore } from "../stores/useAppStore";
 import { useGlobalSearchQuery } from "../lib/hooks";
 import { UserRole } from "../types";
-import { ToastContainer } from "../components/Toast";
 import { formatTime } from "../utils/format";
 import { ProposalTourModal } from "../features/proposals/ProposalTourModal";
 
@@ -154,7 +153,6 @@ export const AppShell: FC<AppShellProps> = ({ children }) => {
   return (
     <div className="min-h-screen bg-[var(--surface-0)] text-[var(--text-primary)] flex">
       {/* Toast Notification Container */}
-      <ToastContainer />
 
       {/* Sidebar Desktop */}
       <aside
@@ -293,7 +291,6 @@ export const AppShell: FC<AppShellProps> = ({ children }) => {
             <button
               onClick={() => {
                 logout();
-                addToast("success", "Logged out successfully.");
               }}
               className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-medium text-red-400 hover:bg-red-500/10 hover:text-red-300 transition-colors ${
                 sidebarCollapsed ? "justify-center" : ""
@@ -583,7 +580,6 @@ export const AppShell: FC<AppShellProps> = ({ children }) => {
                       onClick={() => {
                         setAvatarMenuOpen(false);
                         logout();
-                        addToast("success", "Logged out successfully.");
                       }}
                       className="w-full text-left px-3 py-1.5 text-xs text-red-400 hover:bg-red-500/10 hover:text-red-300 rounded-md flex items-center gap-2 transition-colors"
                     >
@@ -748,7 +744,6 @@ export const AppShell: FC<AppShellProps> = ({ children }) => {
               <button
                 onClick={() => {
                   deleteAllNotifications();
-                  addToast("info", "All notifications permanently deleted.");
                 }}
                 disabled={(notifications || []).length === 0}
                 className="text-red-400 hover:text-red-300 hover:underline font-semibold flex items-center gap-1 cursor-pointer disabled:opacity-40 disabled:no-underline"

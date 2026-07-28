@@ -25,7 +25,7 @@ export const SchedulePresentation: FC = () => {
     }
   }, [eligibleProposals, selectedProposalId]);
 
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
 
     if (isSubmitting) return;
@@ -37,7 +37,7 @@ export const SchedulePresentation: FC = () => {
 
     setIsSubmitting(true);
     try {
-      const pres = schedulePresentation({
+      const pres = await schedulePresentation({
         proposalId: selectedProposalId,
         title: selectedProposal?.title || "Technical Showcase",
         category: selectedProposal?.category || "Engineering",
@@ -50,6 +50,8 @@ export const SchedulePresentation: FC = () => {
       });
 
       navigate(`/presentations/${pres.id}`);
+    } catch {
+      // The shared action already reports the failure.
     } finally {
       setIsSubmitting(false);
     }

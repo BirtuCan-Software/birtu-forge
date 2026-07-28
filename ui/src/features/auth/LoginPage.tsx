@@ -4,7 +4,7 @@ import { Shield, Lock, Mail, ArrowRight, Loader2 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 
 export const LoginPage: FC = () => {
-  const { navigate, addToast, login } = useAppStore();
+  const { navigate, login } = useAppStore();
   
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -23,13 +23,11 @@ export const LoginPage: FC = () => {
     }
 
     try {
-      const user = await login(email.trim(), password);
-      addToast("success", `Welcome back, ${user.name}`);
+      await login(email.trim(), password);
       navigate("/dashboard");
     } catch (err: any) {
       const msg = err.response?.data?.message || "Invalid email or password.";
       setError(msg);
-      addToast("error", msg);
     } finally {
       setIsSubmitting(false);
     }

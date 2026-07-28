@@ -8,13 +8,25 @@ use App\Models\User;
 use App\Services\AuditLogService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class ProposalController extends Controller
 {
+    private function canManage(Request $request, Proposal $proposal): bool
+    {
+        return $request->user()->role === 'admin' || $proposal->owner_id === $request->user()->id;
+    }
+
     public function index(Request $request): JsonResponse
     {
-        $query = Proposal::with(['owner', 'reviewer', 'resources', 'deliverables.versions']);
+        $query = Proposal::query()
+            ->select([
+                'id', 'title', 'owner_id', 'reviewer_id', 'category', 'difficulty',
+                'tags', 'status', 'target_completion_date', 'progress_percent',
+                'deletion_request', 'submitted_at', 'created_at', 'updated_at',
+            ])
+            ->with(['owner', 'reviewer', 'deliverables']);
 
         if ($request->has('category') && $request->category !== 'all') {
             $query->where('category', $request->category);
@@ -43,7 +55,7 @@ class ProposalController extends Controller
             });
         }
 
-        $limit = $request->integer('limit', 10);
+        $limit = min(100, max(1, $request->integer('limit', 10)));
         $proposals = $query->orderBy('created_at', 'desc')->paginate($limit);
 
         return response()->json([
@@ -85,8 +97,7 @@ class ProposalController extends Controller
         ]);
 
         $user = $request->user();
-        $nextNum = Proposal::count() + 10;
-        $newId = 'PROP-2026-'.str_pad($nextNum, 4, '0', STR_PAD_LEFT);
+        $newId = 'PROP-'.now()->year.'-'.Str::upper(Str::random(8));
 
         $proposal = Proposal::create([
             'id' => $newId,
@@ -136,6 +147,9 @@ class ProposalController extends Controller
         if (!$proposal) {
             return response()->json(['message' => 'Proposal not found'], 404);
         }
+        if (!$this->canManage($request, $proposal)) {
+            return response()->json(['message' => 'You cannot update this proposal.'], 403);
+        }
 
         $validated = $request->validate([
             'title' => 'sometimes|string|max:160',
@@ -152,6 +166,20 @@ class ProposalController extends Controller
             'progressPercent' => 'sometimes|integer|min:0|max:100',
             'reviewer' => 'sometimes|nullable',
             'auditHistory' => 'sometimes|array',
+            'resources' => 'sometimes|array',
+            'resources.*.id' => 'nullable|string',
+            'resources.*.title' => 'required|string|max:255',
+            'resources.*.url' => 'required|string',
+            'resources.*.type' => 'required|in:document,repo,paper,video,article',
+            'resources.*.notes' => 'nullable|string',
+            'deliverables' => 'sometimes|array',
+            'deliverables.*.id' => 'nullable|string',
+            'deliverables.*.title' => 'required|string|max:255',
+            'deliverables.*.type' => 'required|in:presentation_slides,written_document,audio_recording,code_repository,working_prototype,cheat_sheet,performance_benchmark,other',
+            'deliverables.*.requirement' => 'required|in:mandatory,optional',
+            'deliverables.*.description' => 'nullable|string',
+            'deliverables.*.dueDate' => 'required|date',
+            'deliverables.*.status' => 'required|in:not_started,in_progress,submitted,accepted,changes_requested,overdue',
         ]);
 
         $updateData = [];
@@ -173,7 +201,55 @@ class ProposalController extends Controller
             $updateData['reviewer_id'] = $validated['reviewer']['id'];
         }
 
-        $proposal->update($updateData);
+        DB::transaction(function () use ($proposal, $updateData, $validated) {
+            $proposal->update($updateData);
+
+            if (array_key_exists('resources', $validated)) {
+                $resourceIds = [];
+                foreach ($validated['resources'] as $resource) {
+                    $resourceId = $resource['id'] ?? 'res_'.Str::ulid();
+                    $resourceIds[] = $resourceId;
+                    $proposal->resources()->updateOrCreate(
+                        ['id' => $resourceId],
+                        [
+                            'title' => $resource['title'],
+                            'url' => $resource['url'],
+                            'type' => $resource['type'],
+                            'notes' => $resource['notes'] ?? null,
+                        ]
+                    );
+                }
+                $staleResources = $proposal->resources();
+                if (count($resourceIds) > 0) {
+                    $staleResources->whereNotIn('id', $resourceIds);
+                }
+                $staleResources->delete();
+            }
+
+            if (array_key_exists('deliverables', $validated)) {
+                $deliverableIds = [];
+                foreach ($validated['deliverables'] as $deliverable) {
+                    $deliverableId = $deliverable['id'] ?? 'DLV-'.now()->year.'-'.Str::upper(Str::random(8));
+                    $deliverableIds[] = $deliverableId;
+                    $proposal->deliverables()->updateOrCreate(
+                        ['id' => $deliverableId],
+                        [
+                            'title' => $deliverable['title'],
+                            'type' => $deliverable['type'],
+                            'requirement' => $deliverable['requirement'],
+                            'description' => $deliverable['description'] ?? null,
+                            'due_date' => $deliverable['dueDate'],
+                            'status' => $deliverable['status'],
+                        ]
+                    );
+                }
+                $staleDeliverables = $proposal->deliverables();
+                if (count($deliverableIds) > 0) {
+                    $staleDeliverables->whereNotIn('id', $deliverableIds);
+                }
+                $staleDeliverables->delete();
+            }
+        });
 
         $proposal->load(['owner', 'reviewer', 'resources', 'deliverables.versions']);
 
@@ -186,6 +262,9 @@ class ProposalController extends Controller
 
         if (!$proposal) {
             return response()->json(['message' => 'Proposal not found'], 404);
+        }
+        if (!$this->canManage($request, $proposal)) {
+            return response()->json(['message' => 'You cannot submit this proposal.'], 403);
         }
 
         $proposal->update([
@@ -269,6 +348,9 @@ class ProposalController extends Controller
         if (!$proposal) {
             return response()->json(['message' => 'Proposal not found'], 404);
         }
+        if (!$this->canManage($request, $proposal)) {
+            return response()->json(['message' => 'You cannot start this proposal.'], 403);
+        }
 
         $proposal->update(['status' => 'in_progress']);
 
@@ -292,6 +374,9 @@ class ProposalController extends Controller
 
         if (!$proposal) {
             return response()->json(['message' => 'Proposal not found'], 404);
+        }
+        if (!$this->canManage($request, $proposal)) {
+            return response()->json(['message' => 'You cannot extend this proposal.'], 403);
         }
 
         $validated = $request->validate([
@@ -384,6 +469,9 @@ class ProposalController extends Controller
 
         if (!$proposal) {
             return response()->json(['message' => 'Proposal not found'], 404);
+        }
+        if (!$this->canManage($request, $proposal)) {
+            return response()->json(['message' => 'You cannot delete this proposal.'], 403);
         }
 
         $validated = $request->validate([

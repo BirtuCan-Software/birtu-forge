@@ -4,7 +4,6 @@ import { GraduationCap, Clock, CheckCircle2, XCircle, Award, ArrowLeft, ArrowRig
 import { useAppStore } from "../../stores/useAppStore";
 import { LoadingSkeleton } from "../../components/LoadingSkeleton";
 import { QuizSubmission } from "../../types";
-import { db } from "../../lib/db";
 import { quizService } from "../../services/api/quizService";
 
 interface QuizTakingProps {
@@ -13,7 +12,7 @@ interface QuizTakingProps {
 }
 
 export const QuizTaking: FC<QuizTakingProps> = ({ quizId, initialStep }) => {
-  const { quizzes, submitQuiz, navigate, presentations, proposals, addToast } = useAppStore();
+  const { quizzes, quizSubmissions, submitQuiz, navigate, presentations, proposals } = useAppStore();
 
   const cachedQuiz = quizzes.find((q) => q.id === quizId);
   const { data: quiz, isLoading } = useQuery({
@@ -33,30 +32,13 @@ export const QuizTaking: FC<QuizTakingProps> = ({ quizId, initialStep }) => {
   const [currentQuestionIdx, setCurrentQuestionIdx] = useState(0);
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [secondsRemaining, setSecondsRemaining] = useState(() => (quiz ? (quiz.timeLimitMinutes || 15) * 60 : 900));
-  const [submission, setSubmission] = useState<QuizSubmission | null>(() => {
-    if (!quiz) return null;
-    const existing = db.getQuizSubmissions().find((s) => s.quizId === quiz.id);
-    if (existing) return existing;
-    if (initialStep === "results") {
-      const correctAnsMap: Record<string, string> = {};
-      (quiz.questions || []).forEach((q) => {
-        correctAnsMap[q.id] = q.correctAnswer;
-      });
-      return {
-        id: `sub_${Date.now()}`,
-        quizId: quiz.id,
-        userId: "usr_001",
-        userName: "Alex Rivera",
-        scorePercent: 100,
-        passed: true,
-        competencyBoostEarned: 12.5,
-        completedAt: new Date().toISOString(),
-        answers: correctAnsMap,
-      };
-    }
-    return null;
-  });
+  const [submission, setSubmission] = useState<QuizSubmission | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    const existing = quizSubmissions.find((item) => item.quizId === quizId);
+    if (existing) setSubmission(existing);
+  }, [quizId, quizSubmissions]);
 
   // Timer Effect
   useEffect(() => {
@@ -111,17 +93,16 @@ export const QuizTaking: FC<QuizTakingProps> = ({ quizId, initialStep }) => {
     setAnswers((prev) => ({ ...prev, [currentQuestion.id]: ans }));
   };
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     if (isSubmitting) return;
 
     setIsSubmitting(true);
     try {
-      const res = submitQuiz(quiz.id, answers);
+      const res = await submitQuiz(quiz.id, answers);
       setSubmission(res);
       setStep("results");
-      addToast(res.passed ? "success" : "info", res.passed ? "Quiz passed successfully!" : "Quiz completed.");
-    } catch (err) {
-      addToast("error", "Failed to process quiz submission.");
+    } catch {
+      // The shared action already reports the failure.
     } finally {
       setIsSubmitting(false);
     }
@@ -283,6 +264,21 @@ export const QuizTaking: FC<QuizTakingProps> = ({ quizId, initialStep }) => {
       )}
 
       {/* Results Screen */}
+      {step === "results" && !submission && (
+        <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-1)] p-8 text-center space-y-4">
+          <AlertCircle className="h-8 w-8 mx-auto text-[var(--status-warning)]" />
+          <h1 className="text-lg font-bold text-[var(--text-primary)]">No result is available</h1>
+          <p className="text-xs text-[var(--text-secondary)]">
+            Complete this quiz to generate a verified result.
+          </p>
+          <button
+            onClick={() => setStep("intro")}
+            className="px-4 py-2 bg-[var(--tangelo-500)] text-[var(--text-on-tangelo)] text-xs font-bold"
+          >
+            Go to quiz
+          </button>
+        </div>
+      )}
       {step === "results" && submission && (
         <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-1)] p-8 space-y-6 text-center">
           <div

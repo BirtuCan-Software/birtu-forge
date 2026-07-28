@@ -1,6 +1,7 @@
 import { FC, useState, FormEvent, ChangeEvent } from "react";
 import { User, Sliders, ArrowLeft, Check, Upload, Trash2, Palette, Type, Clock, Lock, Eye, EyeOff, Loader2 } from "lucide-react";
 import { useAppStore } from "../../stores/useAppStore";
+import { authService } from "../../services/api/authService";
 
 export const SettingsView: FC = () => {
   const {
@@ -10,6 +11,7 @@ export const SettingsView: FC = () => {
     updatePersonalization,
     navigate,
     addToast,
+    toastPromise,
   } = useAppStore();
 
   const [activeTab, setActiveTab] = useState<"profile" | "personalization">("profile");
@@ -27,26 +29,25 @@ export const SettingsView: FC = () => {
   const [showPasswords, setShowPasswords] = useState(false);
   const [isSubmittingPassword, setIsSubmittingPassword] = useState(false);
 
-  const handleSaveProfile = (e: FormEvent) => {
+  const handleSaveProfile = async (e: FormEvent) => {
     e.preventDefault();
     if (isSubmittingProfile) return;
 
     setIsSubmittingProfile(true);
     try {
-      updateCurrentUser({
+      await updateCurrentUser({
         name,
         email,
         title,
       });
-      addToast("success", "Profile updated successfully.");
-    } catch (err) {
-      addToast("error", "Failed to update profile.");
+    } catch {
+      // The shared action already reports the failure.
     } finally {
       setIsSubmittingProfile(false);
     }
   };
 
-  const handleChangePassword = (e: FormEvent) => {
+  const handleChangePassword = async (e: FormEvent) => {
     e.preventDefault();
     if (isSubmittingPassword) return;
 
@@ -65,12 +66,16 @@ export const SettingsView: FC = () => {
 
     setIsSubmittingPassword(true);
     try {
-      addToast("success", "Password updated successfully.");
+      await toastPromise(authService.changePassword(currentPassword, newPassword), {
+        loading: "Updating password...",
+        success: "Password updated successfully.",
+        error: (err) => err.response?.data?.message || "Failed to update password.",
+      });
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
-    } catch (err) {
-      addToast("error", "Failed to update password.");
+    } catch {
+      // Sileo reports the rejected action.
     } finally {
       setIsSubmittingPassword(false);
     }
@@ -82,8 +87,7 @@ export const SettingsView: FC = () => {
       const reader = new FileReader();
       reader.onloadend = () => {
         if (typeof reader.result === "string") {
-          updateCurrentUser({ avatar: reader.result });
-          addToast("success", "Profile avatar updated.");
+          updateCurrentUser({ avatar: reader.result }).catch(() => {});
         }
       };
       reader.readAsDataURL(file);
@@ -91,8 +95,7 @@ export const SettingsView: FC = () => {
   };
 
   const handleAvatarRemove = () => {
-    updateCurrentUser({ avatar: "" });
-    addToast("success", "Profile avatar removed.");
+    updateCurrentUser({ avatar: "" }).catch(() => {});
   };
 
   // Color options

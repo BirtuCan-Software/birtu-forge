@@ -9,9 +9,15 @@ use App\Models\Proposal;
 use App\Services\AuditLogService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 
 class DeliverableController extends Controller
 {
+    private function canManage(Request $request, Proposal $proposal): bool
+    {
+        return $request->user()->role === 'admin' || $proposal->owner_id === $request->user()->id;
+    }
+
     public function index(Request $request): JsonResponse
     {
         $query = Deliverable::with(['proposal.owner', 'versions']);
@@ -30,7 +36,7 @@ class DeliverableController extends Controller
             $query->where('status', 'accepted');
         }
 
-        $limit = $request->integer('limit', 5);
+        $limit = min(100, max(1, $request->integer('limit', 5)));
         $deliverables = $query->orderBy('due_date', 'asc')->paginate($limit);
 
         return response()->json([
@@ -49,17 +55,20 @@ class DeliverableController extends Controller
         if (!$proposal) {
             return response()->json(['message' => 'Proposal not found'], 404);
         }
+        if (!$this->canManage($request, $proposal)) {
+            return response()->json(['message' => 'You cannot modify this proposal.'], 403);
+        }
 
         $validated = $request->validate([
             'title' => 'required|string|max:255',
-            'type' => 'nullable|string',
+            'type' => 'nullable|in:presentation_slides,written_document,audio_recording,code_repository,working_prototype,cheat_sheet,performance_benchmark,other',
             'requirement' => 'nullable|in:mandatory,optional',
             'description' => 'nullable|string',
             'dueDate' => 'required|date',
-            'status' => 'nullable|string',
+            'status' => 'nullable|in:not_started,in_progress,submitted,accepted,changes_requested,overdue',
         ]);
 
-        $nextId = 'DLV-2026-'.rand(100, 999);
+        $nextId = 'DLV-'.now()->year.'-'.Str::upper(Str::random(8));
 
         $deliverable = Deliverable::create([
             'id' => $nextId,
@@ -84,14 +93,17 @@ class DeliverableController extends Controller
         if (!$deliverable) {
             return response()->json(['message' => 'Deliverable not found'], 404);
         }
+        if (!$this->canManage($request, $deliverable->proposal)) {
+            return response()->json(['message' => 'You cannot modify this deliverable.'], 403);
+        }
 
         $validated = $request->validate([
             'title' => 'sometimes|string|max:255',
-            'type' => 'sometimes|string',
+            'type' => 'sometimes|in:presentation_slides,written_document,audio_recording,code_repository,working_prototype,cheat_sheet,performance_benchmark,other',
             'requirement' => 'sometimes|in:mandatory,optional',
             'description' => 'sometimes|nullable|string',
             'dueDate' => 'sometimes|date',
-            'status' => 'sometimes|string',
+            'status' => 'sometimes|in:not_started,in_progress,submitted,accepted,changes_requested,overdue',
             'reviewerNotes' => 'sometimes|nullable|string',
         ]);
 
@@ -111,12 +123,15 @@ class DeliverableController extends Controller
         return response()->json(new DeliverableResource($deliverable));
     }
 
-    public function destroy(string $proposalId, string $deliverableId): JsonResponse
+    public function destroy(Request $request, string $proposalId, string $deliverableId): JsonResponse
     {
         $deliverable = Deliverable::where('proposal_id', $proposalId)->where('id', $deliverableId)->first();
 
         if (!$deliverable) {
             return response()->json(['message' => 'Deliverable not found'], 404);
+        }
+        if (!$this->canManage($request, $deliverable->proposal)) {
+            return response()->json(['message' => 'You cannot delete this deliverable.'], 403);
         }
 
         $deliverable->delete();
@@ -130,6 +145,9 @@ class DeliverableController extends Controller
 
         if (!$deliverable) {
             return response()->json(['message' => 'Deliverable not found'], 404);
+        }
+        if (!$this->canManage($request, $deliverable->proposal)) {
+            return response()->json(['message' => 'You cannot submit this deliverable.'], 403);
         }
 
         $validated = $request->validate([

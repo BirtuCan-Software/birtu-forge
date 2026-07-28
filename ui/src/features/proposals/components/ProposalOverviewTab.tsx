@@ -60,7 +60,7 @@ export const ProposalOverviewTab: FC<ProposalOverviewTabProps> = ({
       addToast("error", "Outcome description cannot be empty.");
       return;
     }
-    const currentOutcomes = proposal.expectedOutcomes || proposal.targetOutcomes || [];
+    const currentOutcomes = proposal.expectedOutcomes || [];
     updateProposal(proposal.id, {
       expectedOutcomes: [...currentOutcomes, newOutcomeText.trim()],
     });
@@ -70,7 +70,7 @@ export const ProposalOverviewTab: FC<ProposalOverviewTabProps> = ({
 
   const handleSaveOutcomeEdit = () => {
     if (editingOutcomeIndex === null || !editOutcomeText.trim()) return;
-    const currentOutcomes = proposal.expectedOutcomes || proposal.targetOutcomes || [];
+    const currentOutcomes = proposal.expectedOutcomes || [];
     const updated = [...currentOutcomes];
     updated[editingOutcomeIndex] = editOutcomeText.trim();
     updateProposal(proposal.id, { expectedOutcomes: updated });
@@ -79,7 +79,7 @@ export const ProposalOverviewTab: FC<ProposalOverviewTabProps> = ({
 
   const handleDeleteOutcome = (index: number) => {
     if (confirm("Remove this target outcome?")) {
-      const currentOutcomes = proposal.expectedOutcomes || proposal.targetOutcomes || [];
+      const currentOutcomes = proposal.expectedOutcomes || [];
       const updated = currentOutcomes.filter((_, i) => i !== index);
       updateProposal(proposal.id, { expectedOutcomes: updated });
     }
@@ -161,12 +161,11 @@ export const ProposalOverviewTab: FC<ProposalOverviewTabProps> = ({
             )}
           </div>
 
-          {(!proposal.expectedOutcomes && !proposal.targetOutcomes) ||
-          ((proposal.expectedOutcomes || proposal.targetOutcomes)?.length === 0) ? (
+          {!proposal.expectedOutcomes || proposal.expectedOutcomes.length === 0 ? (
             <p className="text-xs text-[var(--text-tertiary)] italic">No target outcomes specified yet.</p>
           ) : (
             <div className="space-y-2">
-              {(proposal.expectedOutcomes || proposal.targetOutcomes || []).map((outcome, idx) => (
+              {(proposal.expectedOutcomes || []).map((outcome, idx) => (
                 <div
                   key={idx}
                   className="p-3 rounded-xl bg-[var(--surface-2)] border border-[var(--border-subtle)] flex items-start justify-between gap-3 text-xs"
@@ -301,7 +300,7 @@ export const ProposalOverviewTab: FC<ProposalOverviewTabProps> = ({
 
           {/* Extension Status */}
           {(() => {
-            const ext = proposal.extensionState || proposal.extension;
+            const ext = proposal.extension;
             if (!ext || ext.status === "none") return null;
             return (
               <div className="p-3 rounded-xl bg-[var(--surface-2)] border border-[var(--tangelo-500)]/30 space-y-1 text-xs">

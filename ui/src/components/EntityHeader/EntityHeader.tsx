@@ -1,4 +1,4 @@
-import { FC, ReactNode } from "react";
+import { ComponentProps, FC, ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 import { StatusBadge } from "../Badge";
 
@@ -12,7 +12,7 @@ interface EntityHeaderProps {
   title: string;
   id?: string;
   type?: string;
-  status?: string;
+  status?: ComponentProps<typeof StatusBadge>["status"];
   statusBadge?: ReactNode;
   subtitle?: ReactNode;
   actions?: ReactNode;
@@ -99,4 +99,3 @@ export const EntityHeader: FC<EntityHeaderProps> = ({
     </div>
   );
 };
-

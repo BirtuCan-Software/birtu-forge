@@ -12,6 +12,7 @@ use App\Models\QuizSubmission;
 use App\Services\AuditLogService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class QuizController extends Controller
@@ -56,7 +57,7 @@ class QuizController extends Controller
             'questions' => 'nullable|array',
         ]);
 
-        $newId = 'QUIZ-2026-0'.rand(100, 999);
+        $newId = 'QUIZ-'.now()->year.'-'.Str::upper(Str::random(8));
 
         $quiz = Quiz::create([
             'id' => $newId,
@@ -78,7 +79,7 @@ class QuizController extends Controller
         if (!empty($validated['questions'])) {
             foreach ($validated['questions'] as $idx => $q) {
                 QuizQuestion::create([
-                    'id' => $q['id'] ?? ('q_'.now()->timestamp.'_'.$idx),
+                    'id' => $q['id'] ?? ('q_'.Str::ulid().'_'.$idx),
                     'quiz_id' => $quiz->id,
                     'prompt' => $q['prompt'] ?? $q['questionText'] ?? '',
                     'type' => $q['type'] ?? 'multiple_choice',
@@ -122,26 +123,28 @@ class QuizController extends Controller
         if (array_key_exists('globalDurationSeconds', $validated)) $updateData['global_duration_seconds'] = $validated['globalDurationSeconds'];
         if (isset($validated['category'])) $updateData['category'] = $validated['category'];
 
-        $quiz->update($updateData);
+        DB::transaction(function () use ($quiz, $updateData, $validated) {
+            $quiz->update($updateData);
 
-        if (isset($validated['questions'])) {
-            QuizQuestion::where('quiz_id', $quiz->id)->delete();
-            foreach ($validated['questions'] as $idx => $q) {
-                QuizQuestion::create([
-                    'id' => $q['id'] ?? ('q_'.now()->timestamp.'_'.$idx),
-                    'quiz_id' => $quiz->id,
-                    'prompt' => $q['prompt'] ?? $q['questionText'] ?? '',
-                    'type' => $q['type'] ?? 'multiple_choice',
-                    'options' => $q['options'] ?? [],
-                    'correct_answer' => (string) ($q['correctAnswer'] ?? $q['correctOptionIndex'] ?? '0'),
-                    'explanation' => $q['explanation'] ?? '',
-                    'points' => $q['points'] ?? 10,
-                    'sub_skill' => $q['subSkill'] ?? "{$quiz->category} Technical Mastery",
-                    'difficulty' => $q['difficulty'] ?? 'medium',
-                    'duration_seconds' => $q['durationSeconds'] ?? 15,
-                ]);
+            if (isset($validated['questions'])) {
+                QuizQuestion::where('quiz_id', $quiz->id)->delete();
+                foreach ($validated['questions'] as $idx => $q) {
+                    QuizQuestion::create([
+                        'id' => $q['id'] ?? ('q_'.Str::ulid().'_'.$idx),
+                        'quiz_id' => $quiz->id,
+                        'prompt' => $q['prompt'] ?? $q['questionText'] ?? '',
+                        'type' => $q['type'] ?? 'multiple_choice',
+                        'options' => $q['options'] ?? [],
+                        'correct_answer' => (string) ($q['correctAnswer'] ?? $q['correctOptionIndex'] ?? '0'),
+                        'explanation' => $q['explanation'] ?? '',
+                        'points' => $q['points'] ?? 10,
+                        'sub_skill' => $q['subSkill'] ?? "{$quiz->category} Technical Mastery",
+                        'difficulty' => $q['difficulty'] ?? 'medium',
+                        'duration_seconds' => $q['durationSeconds'] ?? 15,
+                    ]);
+                }
             }
-        }
+        });
 
         $quiz->load('questions');
 
@@ -206,7 +209,7 @@ class QuizController extends Controller
         $boost = $passed ? (float) round(($scorePercent / 100) * 15, 1) : 0.0;
 
         $submission = QuizSubmission::create([
-            'id' => 'sub_'.now()->timestamp,
+            'id' => 'sub_'.Str::ulid(),
             'quiz_id' => $quiz->id,
             'user_id' => $user->id,
             'user_name' => $user->name,

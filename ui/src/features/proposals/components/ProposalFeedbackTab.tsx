@@ -48,26 +48,29 @@ export const ProposalFeedbackTab: FC<ProposalFeedbackTabProps> = ({
   const [editFbGrowth, setEditFbGrowth] = useState("");
   const [editFbTopics, setEditFbTopics] = useState("");
 
-  const handleAddFeedbackSubmit = () => {
+  const handleAddFeedbackSubmit = async () => {
     if (!fbClear.trim()) {
       addToast("error", "Clarity feedback description is required.");
       return;
     }
 
-    submitPeerFeedback({
-      presentationId: presentation?.id || proposal.id,
-      proposalId: proposal.id,
-      evaluator: currentUser,
-      overallRating: fbRating,
-      clarityFeedback: fbClear.trim(),
-      growthAreas: fbGrowth.trim(),
-      keyTakeaways: fbTopics.trim() ? fbTopics.split(",").map((s) => s.trim()) : [],
-    });
-
-    setAddFeedbackModalOpen(false);
-    setFbClear("");
-    setFbGrowth("");
-    setFbTopics("");
+    try {
+      await submitPeerFeedback({
+        presentationId: presentation?.id || proposal.id,
+        proposalId: proposal.id,
+        evaluator: currentUser,
+        overallRating: fbRating,
+        clarityFeedback: fbClear.trim(),
+        growthAreas: fbGrowth.trim(),
+        keyTakeaways: fbTopics.trim() ? fbTopics.split(",").map((s) => s.trim()) : [],
+      });
+      setAddFeedbackModalOpen(false);
+      setFbClear("");
+      setFbGrowth("");
+      setFbTopics("");
+    } catch {
+      // The shared action already reports the failure.
+    }
   };
 
   const handleEditFeedbackSubmit = () => {

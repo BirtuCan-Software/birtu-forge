@@ -108,7 +108,7 @@ export const ProposalDeliverablesTab: FC<ProposalDeliverablesTabProps> = ({
       title: delTitle.trim(),
       description: delDesc.trim(),
       requirement: delRequirement,
-      type: "code",
+      type: "code_repository",
       dueDate: delDueDate,
       status: "not_started",
     });
@@ -156,7 +156,7 @@ export const ProposalDeliverablesTab: FC<ProposalDeliverablesTabProps> = ({
       finalPayloadUrl = uploadedFile.base64;
     }
 
-    submitDeliverableArtifact(proposal.id, selectedDeliverableId, finalPayloadUrl, artifactNotes);
+    submitDeliverableArtifact(selectedDeliverableId, finalPayloadUrl, artifactNotes);
     setSelectedDeliverableId(null);
     setArtifactUrl("");
     setArtifactNotes("");

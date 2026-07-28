@@ -9,7 +9,7 @@ export const feedbackService = {
   },
 
   // 2. Submit Peer Feedback
-  async submitPeerFeedback(feedbackData: Omit<PeerFeedback, "id" | "createdAt">): Promise<PeerFeedback> {
+  async submitPeerFeedback(feedbackData: Partial<PeerFeedback> & Pick<PeerFeedback, "presentationId">): Promise<PeerFeedback> {
     const response = await apiClient.post<PeerFeedback>("/peer-feedbacks", feedbackData);
     return response.data;
   },
