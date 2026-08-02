@@ -7,6 +7,7 @@ use App\Models\Deliverable;
 use App\Models\DeliverableVersion;
 use App\Models\Proposal;
 use App\Services\AuditLogService;
+use App\Services\UploadService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -139,7 +140,7 @@ class DeliverableController extends Controller
         return response()->json(['message' => 'Deliverable deleted successfully']);
     }
 
-    public function submitArtifact(Request $request, string $deliverableId): JsonResponse
+    public function submitArtifact(Request $request, string $deliverableId, UploadService $uploads): JsonResponse
     {
         $deliverable = Deliverable::find($deliverableId);
 
@@ -151,7 +152,8 @@ class DeliverableController extends Controller
         }
 
         $validated = $request->validate([
-            'fileUrl' => 'required|string',
+            'fileUrl' => 'required_without:file|nullable|url|max:2048',
+            'file' => 'required_without:fileUrl|nullable|file|mimes:pdf,zip,doc,docx,ppt,pptx,xls,xlsx,txt,csv,png,jpg,jpeg,gif,webp,mp3,wav,mp4,webm|max:'.config('filesystems.upload_max_kb'),
             'notes' => 'nullable|string',
         ]);
 
@@ -161,7 +163,9 @@ class DeliverableController extends Controller
         $version = DeliverableVersion::create([
             'deliverable_id' => $deliverable->id,
             'version' => $versionNumber,
-            'file_url' => $validated['fileUrl'],
+            'file_url' => $request->hasFile('file')
+                ? $uploads->store($request->file('file'), 'artifacts')
+                : $validated['fileUrl'],
             'notes' => $validated['notes'] ?? '',
             'submitted_at' => now(),
         ]);

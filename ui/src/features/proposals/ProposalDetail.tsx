@@ -12,6 +12,7 @@ import {
   ShieldCheck,
   AlertTriangle,
   Edit3,
+  Copy,
 } from "lucide-react";
 import { useAppStore } from "../../stores/useAppStore";
 import { EntityHeader } from "../../components/EntityHeader";
@@ -26,6 +27,7 @@ import { ProposalQuizTab } from "./components/ProposalQuizTab";
 import { ProposalFeedbackTab } from "./components/ProposalFeedbackTab";
 import { ProposalActivityTab } from "./components/ProposalActivityTab";
 import { proposalService } from "../../services/api/proposalService";
+import { proposalToJson } from "./proposalJson";
 
 interface ProposalDetailProps {
   proposalId: string;
@@ -136,6 +138,15 @@ export const ProposalDetail: FC<ProposalDetailProps> = ({ proposalId }) => {
     setDeleteReqReason("");
   };
 
+  const handleCopyJson = async () => {
+    try {
+      await navigator.clipboard.writeText(proposalToJson(proposal));
+      addToast("success", "Proposal JSON copied to clipboard.");
+    } catch {
+      addToast("error", "Could not copy proposal JSON.");
+    }
+  };
+
   return (
     <div className="w-full max-w-7xl mx-auto overflow-x-hidden space-y-6 sm:space-y-8">
       {/* Header & Back Navigation */}
@@ -162,6 +173,13 @@ export const ProposalDetail: FC<ProposalDetailProps> = ({ proposalId }) => {
             </h1>
           </div>
 
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              onClick={handleCopyJson}
+              className="inline-flex items-center gap-2 py-2 px-4 rounded-xl bg-[var(--surface-2)] border border-[var(--border-strong)] text-xs font-bold text-[var(--text-primary)] hover:bg-[var(--surface-3)] transition-colors cursor-pointer"
+            >
+              <Copy className="h-4 w-4" /> Copy JSON
+            </button>
           {isResearcher && (
             <button
               onClick={() => navigate(`/proposals/${proposal.id}/edit`)}
@@ -170,6 +188,7 @@ export const ProposalDetail: FC<ProposalDetailProps> = ({ proposalId }) => {
               <Edit3 className="h-4 w-4" /> Edit Proposal
             </button>
           )}
+          </div>
         </div>
       </div>
 

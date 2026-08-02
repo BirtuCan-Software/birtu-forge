@@ -9,10 +9,12 @@ const DIFFICULTIES: Difficulty[] = ["introductory", "intermediate", "advanced", 
 const DELIVERABLE_TYPES: DeliverableType[] = [
   "presentation_slides",
   "written_document",
+  "audio_recording",
   "code_repository",
   "working_prototype",
   "cheat_sheet",
   "performance_benchmark",
+  "other",
 ];
 
 const PROPOSAL_JSON_PROMPT = `Format this technical research proposal idea as ONLY valid JSON using this exact shape:
@@ -28,15 +30,18 @@ const PROPOSAL_JSON_PROMPT = `Format this technical research proposal idea as ON
   "timeEstimate": "20 hours",
   "targetCompletionDate": "2026-09-30",
   "presentationDurationMinutes": 30,
+  "resources": [
+    { "title": "Core Specification", "url": "https://example.com/spec", "type": "document", "notes": "Optional notes" }
+  ],
   "deliverables": [
-    { "title": "Presentation Slides", "type": "presentation_slides", "requirement": "mandatory" },
-    { "title": "Written Report", "type": "written_document", "requirement": "mandatory" }
+    { "title": "Presentation Slides", "type": "presentation_slides", "requirement": "mandatory", "description": "Findings deck", "dueDate": "2026-09-30", "status": "not_started" },
+    { "title": "Written Report", "type": "written_document", "requirement": "mandatory", "description": "Final report", "dueDate": "2026-09-30", "status": "not_started" }
   ]
 }
 
 Allowed category values: ${TECHNICAL_CATEGORIES.join(", ")}.
 Allowed difficulty values: introductory, intermediate, advanced, expert.
-Allowed deliverable type values: presentation_slides, written_document, code_repository, working_prototype, cheat_sheet, performance_benchmark.
+Allowed deliverable type values: presentation_slides, written_document, audio_recording, code_repository, working_prototype, cheat_sheet, performance_benchmark, other.
 Allowed requirement values: mandatory, optional.
 Return JSON only.`;
 
@@ -64,11 +69,9 @@ export const ProposalCreate: FC = () => {
     }
   }, [reviewers, selectedReviewerId]);
 
-  const [resources, setResources] = useState<Array<{ title: string; url: string; type: any }>>([
-    { title: "Core Specification Doc", url: "https://birtucansoftware.com/specs", type: "doc" },
-  ]);
+  const [resources, setResources] = useState<Array<Omit<ResourceItem, "id">>>([]);
 
-  const [deliverables, setDeliverables] = useState<Array<{ title: string; type: DeliverableType; requirement: "mandatory" | "optional" }>>([
+  const [deliverables, setDeliverables] = useState<Array<Pick<Deliverable, "title" | "type" | "requirement"> & Partial<Pick<Deliverable, "description" | "dueDate" | "status">>>>([
     { title: "Performance Research Report", type: "written_document", requirement: "mandatory" },
     { title: "Team Presentation Slides", type: "presentation_slides", requirement: "mandatory" },
   ]);
@@ -80,7 +83,7 @@ export const ProposalCreate: FC = () => {
   const [jsonInput, setJsonInput] = useState("");
 
   const handleAddResource = () => {
-    setResources([...resources, { title: "", url: "", type: "doc" }]);
+    setResources([...resources, { title: "", url: "", type: "document" }]);
   };
 
   const handleRemoveResource = (index: number) => {
@@ -159,6 +162,19 @@ export const ProposalCreate: FC = () => {
             title: String(d.title),
             type: DELIVERABLE_TYPES.includes(d.type) ? d.type : "written_document",
             requirement: d.requirement === "optional" ? "optional" : "mandatory",
+            description: d.description === undefined ? undefined : String(d.description),
+            dueDate: d.dueDate === undefined ? undefined : String(d.dueDate),
+            status: d.status,
+          }))
+      : [];
+    const parsedResources = Array.isArray(data.resources)
+      ? data.resources
+          .filter((r: any) => r?.title && r?.url)
+          .map((r: any) => ({
+            title: String(r.title),
+            url: String(r.url),
+            type: ["document", "repo", "paper", "video", "article"].includes(r.type) ? r.type : "document",
+            notes: r.notes === undefined ? undefined : String(r.notes),
           }))
       : [];
 
@@ -173,6 +189,8 @@ export const ProposalCreate: FC = () => {
     if (data.timeEstimate !== undefined) setTimeEstimate(String(data.timeEstimate));
     if (data.targetCompletionDate !== undefined) setTargetCompletionDate(String(data.targetCompletionDate));
     if (data.presentationDurationMinutes !== undefined) setPresentationDurationMinutes(Number(data.presentationDurationMinutes) || 30);
+    if (data.reviewerId && reviewers.some((reviewer) => reviewer.id === data.reviewerId)) setSelectedReviewerId(data.reviewerId);
+    if (data.resources !== undefined) setResources(parsedResources);
     if (parsedDeliverables.length) setDeliverables(parsedDeliverables);
     setIsAutoFilled(true);
     addToast("success", "Proposal JSON parsed into the form.");
@@ -244,6 +262,8 @@ export const ProposalCreate: FC = () => {
         targetCompletionDate,
         presentationDurationMinutes,
         reviewer,
+        resources,
+        deliverables,
         status: "draft",
       });
 
@@ -281,6 +301,8 @@ export const ProposalCreate: FC = () => {
         targetCompletionDate,
         presentationDurationMinutes,
         reviewer,
+        resources,
+        deliverables,
         status: "pending_review",
       });
 
@@ -577,10 +599,12 @@ export const ProposalCreate: FC = () => {
                   >
                     <option value="presentation_slides">Presentation Slides</option>
                     <option value="written_document">Written Document</option>
+                    <option value="audio_recording">Audio Recording</option>
                     <option value="code_repository">Code Repository</option>
                     <option value="working_prototype">Working Prototype</option>
                     <option value="cheat_sheet">Cheat Sheet</option>
                     <option value="performance_benchmark">Performance Benchmark</option>
+                    <option value="other">Other</option>
                   </select>
 
                   <select

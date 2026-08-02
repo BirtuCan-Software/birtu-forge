@@ -159,6 +159,14 @@ export interface Proposal {
   auditHistory?: AuditLog[];
 }
 
+export type ProposalInput = Omit<Partial<Proposal>, "resources" | "deliverables"> & {
+  resources?: Array<Omit<ResourceItem, "id">>;
+  deliverables?: Array<
+    Pick<Deliverable, "title" | "type" | "requirement"> &
+      Partial<Pick<Deliverable, "description" | "dueDate" | "status">>
+  >;
+};
+
 export interface AgendaItem {
   id: string;
   title: string;

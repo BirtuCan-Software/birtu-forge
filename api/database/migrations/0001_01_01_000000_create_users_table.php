@@ -13,7 +13,7 @@ return new class extends Migration
             $table->string('name');
             $table->string('email')->unique();
             $table->string('password');
-            $table->longText('avatar')->nullable();
+            $table->string('avatar', 2048)->nullable();
             $table->enum('role', ['researcher', 'admin'])->default('researcher');
             $table->json('roles')->nullable();
             $table->string('title')->nullable();

@@ -1,5 +1,5 @@
 import { apiClient, PaginatedResponse } from "./client";
-import { Proposal, Deliverable, ResourceItem } from "../../types";
+import { Proposal, ProposalInput, Deliverable, ResourceItem } from "../../types";
 
 export interface ProposalFilterParams {
   page?: number;
@@ -35,7 +35,7 @@ export const proposalService = {
   },
 
   // 3. Create Proposal
-  async createProposal(data: Partial<Proposal>): Promise<Proposal> {
+  async createProposal(data: ProposalInput): Promise<Proposal> {
     const payload = {
       title: data.title,
       category: data.category,
@@ -49,6 +49,8 @@ export const proposalService = {
       targetCompletionDate: data.targetCompletionDate,
       presentationDurationMinutes: data.presentationDurationMinutes,
       reviewerId: data.reviewer?.id,
+      resources: data.resources,
+      deliverables: data.deliverables,
       status: data.status || "draft",
     };
 
@@ -157,11 +159,11 @@ export const proposalService = {
   },
 
   // 14. Submit Version Artifact Payload
-  async submitDeliverableArtifact(deliverableId: string, fileUrl: string, notes: string): Promise<Deliverable> {
-    const response = await apiClient.post<Deliverable>(`/deliverables/${deliverableId}/artifacts`, {
-      fileUrl,
-      notes,
-    });
+  async submitDeliverableArtifact(deliverableId: string, artifact: string | File, notes: string): Promise<Deliverable> {
+    const form = new FormData();
+    form.append(artifact instanceof File ? "file" : "fileUrl", artifact);
+    form.append("notes", notes);
+    const response = await apiClient.post<Deliverable>(`/deliverables/${deliverableId}/artifacts`, form);
     return response.data;
   },
 

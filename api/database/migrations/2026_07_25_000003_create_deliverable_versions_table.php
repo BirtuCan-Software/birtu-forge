@@ -13,7 +13,7 @@ return new class extends Migration
             $table->string('deliverable_id');
             $table->foreign('deliverable_id')->references('id')->on('deliverables')->onDelete('cascade');
             $table->string('version')->default('1.0');
-            $table->longText('file_url');
+            $table->string('file_url', 2048);
             $table->text('notes')->nullable();
             $table->timestamp('submitted_at');
             $table->timestamps();

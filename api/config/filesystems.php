@@ -2,6 +2,8 @@
 
 return [
 
+    'upload_max_kb' => (int) env('UPLOAD_MAX_KB', 10240),
+
     /*
     |--------------------------------------------------------------------------
     | Default Filesystem Disk
@@ -45,6 +47,18 @@ return [
             'visibility' => 'public',
             'throw' => false,
             'report' => false,
+        ],
+
+        'uploads' => [
+            'driver' => 'local',
+            'root' => env('UPLOADS_DIR') ?: public_path('uploads'),
+            'url' => rtrim(env('UPLOADS_URL') ?: rtrim(env('APP_URL', 'http://localhost'), '/').'/uploads', '/'),
+            'visibility' => 'public',
+            'permissions' => [
+                'file' => ['public' => 0644, 'private' => 0600],
+                'dir' => ['public' => 0755, 'private' => 0700],
+            ],
+            'throw' => true,
         ],
 
         's3' => [

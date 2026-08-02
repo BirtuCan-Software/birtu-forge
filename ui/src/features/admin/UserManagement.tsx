@@ -80,6 +80,7 @@ export const UserManagement: FC = () => {
     title: "",
     avatar: "",
   });
+  const [avatarFile, setAvatarFile] = useState<File | null>(null);
 
   // Statistics
   const stats = useMemo(() => {
@@ -100,17 +101,13 @@ export const UserManagement: FC = () => {
   const handleAvatarUpload = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        if (typeof reader.result === "string") {
-          setFormData((prev) => ({ ...prev, avatar: reader.result as string }));
-        }
-      };
-      reader.readAsDataURL(file);
+      setAvatarFile(file);
+      setFormData((prev) => ({ ...prev, avatar: URL.createObjectURL(file) }));
     }
   };
 
   const generateRandomAvatar = () => {
+    setAvatarFile(null);
     const randomId = Math.floor(Math.random() * 70);
     const generatedUrl = `https://i.pravatar.cc/150?img=${randomId}`;
     setFormData((prev) => ({ ...prev, avatar: generatedUrl }));
@@ -119,6 +116,7 @@ export const UserManagement: FC = () => {
 
   // Open Create Modal
   const openCreateModal = () => {
+    setAvatarFile(null);
     setFormData({
       name: "",
       email: "",
@@ -131,6 +129,7 @@ export const UserManagement: FC = () => {
 
   // Open Edit Modal
   const openEditModal = (user: UserSummary) => {
+    setAvatarFile(null);
     setSelectedUser(user);
     setFormData({
       name: user.name,
@@ -170,7 +169,8 @@ export const UserManagement: FC = () => {
         role: formData.role,
         roles: [formData.role],
         title: formData.title || "Junior Researcher",
-        avatar: formData.avatar,
+        avatar: avatarFile ? undefined : formData.avatar,
+        avatarFile: avatarFile || undefined,
       });
 
       setIsCreateOpen(false);
@@ -198,7 +198,8 @@ export const UserManagement: FC = () => {
         role: formData.role,
         roles: [formData.role],
         title: formData.title,
-        avatar: formData.avatar,
+        avatar: avatarFile ? undefined : formData.avatar,
+        avatarFile: avatarFile || undefined,
       });
 
       setIsEditOpen(false);

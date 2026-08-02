@@ -19,6 +19,8 @@ export interface MeResponse {
   };
 }
 
+export type ProfileUpdates = Partial<UserSummary> & { avatarFile?: File };
+
 export const authService = {
   async login(email: string, password: string): Promise<LoginResponse> {
     const response = await apiClient.post<LoginResponse>("/auth/login", {
@@ -33,8 +35,14 @@ export const authService = {
     return response.data;
   },
 
-  async updateProfile(updates: Partial<UserSummary>): Promise<{ message: string; user: UserSummary }> {
-    const response = await apiClient.put<{ message: string; user: UserSummary }>("/auth/profile", updates);
+  async updateProfile(updates: ProfileUpdates): Promise<{ message: string; user: UserSummary }> {
+    const form = new FormData();
+    Object.entries(updates).forEach(([key, value]) => {
+      if (key === "avatarFile" && value instanceof File) form.append("avatar_file", value);
+      else if (value !== undefined) form.append(key, value === null ? "" : String(value));
+    });
+    form.append("_method", "PUT");
+    const response = await apiClient.post<{ message: string; user: UserSummary }>("/auth/profile", form);
     return response.data;
   },
 

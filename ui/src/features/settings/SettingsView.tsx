@@ -84,13 +84,7 @@ export const SettingsView: FC = () => {
   const handleAvatarUpload = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        if (typeof reader.result === "string") {
-          updateCurrentUser({ avatar: reader.result }).catch(() => {});
-        }
-      };
-      reader.readAsDataURL(file);
+      updateCurrentUser({ avatarFile: file }).catch(() => {});
     }
   };
 

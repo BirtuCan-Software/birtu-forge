@@ -6,6 +6,7 @@ import {
   UserSummary,
   UserRole,
   Proposal,
+  ProposalInput,
   DeletionRequest,
   Deliverable,
   Presentation,
@@ -56,7 +57,7 @@ interface AppStoreContextType {
   token: string | null;
   isAuthLoading: boolean;
   login: (email: string, password: string) => Promise<UserSummary>;
-  updateCurrentUser: (updates: Partial<UserSummary>) => Promise<void>;
+  updateCurrentUser: (updates: Partial<UserSummary> & { avatarFile?: File }) => Promise<void>;
   personalization: PersonalizationSettings;
   updatePersonalization: (updates: Partial<PersonalizationSettings>) => Promise<void>;
   activeRole: UserRole;
@@ -90,12 +91,12 @@ interface AppStoreContextType {
   deleteAllNotifications: () => Promise<void>;
 
   // User Actions
-  createUser: (userData: Omit<UserSummary, "id">) => Promise<void>;
-  updateUser: (id: string, updates: Partial<UserSummary>) => Promise<void>;
+  createUser: (userData: Omit<UserSummary, "id"> & { avatarFile?: File }) => Promise<void>;
+  updateUser: (id: string, updates: Partial<UserSummary> & { avatarFile?: File }) => Promise<void>;
   deleteUser: (id: string) => Promise<void>;
 
   // Proposal Actions
-  createProposal: (proposalData: Partial<Proposal>) => Promise<Proposal>;
+  createProposal: (proposalData: ProposalInput) => Promise<Proposal>;
   updateProposal: (id: string, updates: Partial<Proposal>) => Promise<boolean>;
   submitProposal: (id: string) => Promise<Proposal>;
   reviewProposal: (
@@ -109,7 +110,7 @@ interface AppStoreContextType {
   addDeliverable: (proposalId: string, deliverableData: Partial<Deliverable>) => Promise<void>;
   submitDeliverableArtifact: (
     deliverableId: string,
-    artifactUrl: string,
+    artifactUrl: string | File,
     notes: string
   ) => Promise<void>;
   requestExtension: (
@@ -254,7 +255,7 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
     };
   });
 
-  const updateCurrentUser = useCallback(async (updates: Partial<UserSummary>) => {
+  const updateCurrentUser = useCallback(async (updates: Partial<UserSummary> & { avatarFile?: File }) => {
     const res = await sileo.promise(authService.updateProfile(updates), {
       loading: { title: "Updating profile..." },
       success: { title: "Profile updated successfully." },
@@ -674,7 +675,7 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
   }, [toastPromise]);
 
   // User Actions
-  const createUser = useCallback(async (userData: Omit<UserSummary, "id">) => {
+  const createUser = useCallback(async (userData: Omit<UserSummary, "id"> & { avatarFile?: File }) => {
     try {
       const created = await toastPromise(userService.createUser(userData), {
         loading: "Creating user account...",
@@ -688,7 +689,7 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
     }
   }, [queryClient, toastPromise]);
 
-  const updateUser = useCallback(async (id: string, updates: Partial<UserSummary>) => {
+  const updateUser = useCallback(async (id: string, updates: Partial<UserSummary> & { avatarFile?: File }) => {
     try {
       const updated = await toastPromise(userService.updateUser(id, updates), {
         loading: "Updating user account...",
@@ -724,7 +725,7 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
   }, [currentUser, queryClient, addToast, toastPromise]);
 
   // Proposal Actions Connected to Live API
-  const createProposal = useCallback(async (proposalData: Partial<Proposal>): Promise<Proposal> => {
+  const createProposal = useCallback(async (proposalData: ProposalInput): Promise<Proposal> => {
     // Generate optimistic proposal object for immediate UI transition
     const optimisticProposal: Proposal = {
       id: `PROP-2026-PENDING-${Date.now()}`,
@@ -742,8 +743,18 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
       timeEstimate: proposalData.timeEstimate || "20 hours",
       targetCompletionDate: proposalData.targetCompletionDate || "2026-09-30",
       presentationDurationMinutes: proposalData.presentationDurationMinutes || 30,
-      resources: proposalData.resources || [],
-      deliverables: proposalData.deliverables || [],
+      resources: (proposalData.resources || []).map((resource, index) => ({
+        ...resource,
+        id: `pending-resource-${index}`,
+      })),
+      deliverables: (proposalData.deliverables || []).map((deliverable, index) => ({
+        ...deliverable,
+        id: `pending-deliverable-${index}`,
+        proposalId: "pending",
+        dueDate: deliverable.dueDate || proposalData.targetCompletionDate || "2026-09-30",
+        status: deliverable.status || "not_started",
+        versions: [],
+      })),
       extension: {
         used: 0,
         maxAllowed: 1,
@@ -857,7 +868,7 @@ export const AppStoreProvider = ({ children }: { children: ReactNode }) => {
   );
 
   const submitDeliverableArtifact = useCallback(
-    async (deliverableId: string, artifactUrl: string, notes: string) => {
+    async (deliverableId: string, artifactUrl: string | File, notes: string) => {
       try {
         const updatedDeliverable = await toastPromise(
           proposalService.submitDeliverableArtifact(deliverableId, artifactUrl, notes),

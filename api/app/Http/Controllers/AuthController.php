@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Resources\UserResource;
 use App\Models\User;
+use App\Services\UploadService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -54,7 +55,7 @@ class AuthController extends Controller
         ]);
     }
 
-    public function updateProfile(Request $request): JsonResponse
+    public function updateProfile(Request $request, UploadService $uploads): JsonResponse
     {
         $user = $request->user();
 
@@ -62,8 +63,14 @@ class AuthController extends Controller
             'name' => 'sometimes|string|max:255',
             'email' => "sometimes|email|unique:users,email,{$user->id}",
             'title' => 'sometimes|nullable|string|max:255',
-            'avatar' => 'sometimes|nullable|string',
+            'avatar' => 'sometimes|nullable|url|max:2048',
+            'avatar_file' => 'sometimes|file|image|mimes:jpg,jpeg,png,gif,webp|max:2048',
         ]);
+
+        if ($request->hasFile('avatar_file')) {
+            $validated['avatar'] = $uploads->store($request->file('avatar_file'), 'avatars');
+        }
+        unset($validated['avatar_file']);
 
         $user->update($validated);
 

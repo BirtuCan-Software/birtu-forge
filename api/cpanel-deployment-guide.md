@@ -35,14 +35,30 @@ DB_PASSWORD=your_secure_password
 SESSION_DRIVER=database
 CACHE_STORE=database
 QUEUE_CONNECTION=database
+
+# Defaults shown for api.yourdomain.com. Set an absolute cPanel path if uploads
+# live outside this application's public directory.
+UPLOADS_DIR=/home/youruser/api/public/uploads
+UPLOADS_URL=https://api.yourdomain.com/uploads
+UPLOAD_MAX_KB=10240
 ```
 
 ### Step 5: Execute Migrations & Cache Optimization
 Via SSH / Terminal inside `/home/youruser/api/`:
 ```bash
 php artisan migrate --force
+php artisan uploads:migrate-base64 --dry-run
+php artisan uploads:migrate-base64
 php artisan db:seed --force
 php artisan storage:link
 php artisan config:cache
 php artisan route:cache
 ```
+
+### Step 6: Secure and serve uploads
+
+The repository includes `public/uploads/.htaccess`, which disables directory listings,
+blocks executable script extensions, and adds `nosniff`/CSP headers. Keep that file in
+the configured uploads directory. Files and directories are created with `0644` and
+`0755` permissions respectively. If `UPLOADS_DIR` points elsewhere under
+`public_html`, ensure `UPLOADS_URL` maps to it and copy the included `.htaccess` there.

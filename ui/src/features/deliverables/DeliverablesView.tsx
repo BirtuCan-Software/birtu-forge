@@ -31,7 +31,7 @@ export const DeliverablesView: FC = () => {
   const [artifactUrl, setArtifactUrl] = useState("");
   const [artifactNotes, setArtifactNotes] = useState("");
   const [submissionType, setSubmissionType] = useState<"url" | "file">("url");
-  const [uploadedFile, setUploadedFile] = useState<{ name: string; base64: string; size: number } | null>(null);
+  const [uploadedFile, setUploadedFile] = useState<File | null>(null);
   const [dragActive, setDragActive] = useState(false);
   const [viewMode, setViewMode] = useState<ViewMode>(() => getDefaultViewMode("grid"));
   const [page, setPage] = useState(1);
@@ -65,18 +65,7 @@ export const DeliverablesView: FC = () => {
       return;
     }
 
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      if (typeof reader.result === "string") {
-        setUploadedFile({
-          name: file.name,
-          base64: reader.result,
-          size: file.size,
-        });
-        addToast("success", `File "${file.name}" uploaded successfully.`);
-      }
-    };
-    reader.readAsDataURL(file);
+    setUploadedFile(file);
   };
 
   const handleDrag = (e: React.DragEvent) => {
@@ -102,7 +91,7 @@ export const DeliverablesView: FC = () => {
   const handleArtifactSubmit = () => {
     if (!selectedDeliverableId) return;
 
-    let finalUrl = "";
+    let finalUrl: string | File = "";
     let finalNotes = artifactNotes;
 
     if (submissionType === "url") {
@@ -116,7 +105,7 @@ export const DeliverablesView: FC = () => {
         addToast("error", "Please upload a file.");
         return;
       }
-      finalUrl = uploadedFile.base64;
+      finalUrl = uploadedFile;
       finalNotes = `[File: ${uploadedFile.name}]${artifactNotes ? " " + artifactNotes : ""}`;
     }
 

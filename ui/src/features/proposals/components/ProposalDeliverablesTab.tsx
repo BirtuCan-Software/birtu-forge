@@ -39,7 +39,7 @@ export const ProposalDeliverablesTab: FC<ProposalDeliverablesTabProps> = ({
   const [artifactUrl, setArtifactUrl] = useState("");
   const [artifactNotes, setArtifactNotes] = useState("");
   const [submissionType, setSubmissionType] = useState<"url" | "file">("url");
-  const [uploadedFile, setUploadedFile] = useState<{ name: string; base64: string; size: number } | null>(null);
+  const [uploadedFile, setUploadedFile] = useState<File | null>(null);
   const [dragActive, setDragActive] = useState(false);
 
   // Add Deliverable Modal State
@@ -64,18 +64,7 @@ export const ProposalDeliverablesTab: FC<ProposalDeliverablesTabProps> = ({
       return;
     }
 
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      if (typeof reader.result === "string") {
-        setUploadedFile({
-          name: file.name,
-          base64: reader.result,
-          size: file.size,
-        });
-        addToast("success", `File "${file.name}" uploaded successfully.`);
-      }
-    };
-    reader.readAsDataURL(file);
+    setUploadedFile(file);
   };
 
   const handleDrag = (e: React.DragEvent) => {
@@ -141,7 +130,7 @@ export const ProposalDeliverablesTab: FC<ProposalDeliverablesTabProps> = ({
   const handleArtifactSubmit = () => {
     if (!selectedDeliverableId) return;
 
-    let finalPayloadUrl = "";
+    let finalPayloadUrl: string | File = "";
     if (submissionType === "url") {
       if (!artifactUrl.trim()) {
         addToast("error", "Artifact URL cannot be empty.");
@@ -153,7 +142,7 @@ export const ProposalDeliverablesTab: FC<ProposalDeliverablesTabProps> = ({
         addToast("error", "Please upload a valid file artifact.");
         return;
       }
-      finalPayloadUrl = uploadedFile.base64;
+      finalPayloadUrl = uploadedFile;
     }
 
     submitDeliverableArtifact(selectedDeliverableId, finalPayloadUrl, artifactNotes);

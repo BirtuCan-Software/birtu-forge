@@ -94,6 +94,18 @@ class ProposalController extends Controller
             'presentationDurationMinutes' => 'nullable|integer',
             'reviewerId' => 'nullable|exists:users,id',
             'status' => 'nullable|string',
+            'resources' => 'nullable|array',
+            'resources.*.title' => 'required|string|max:255',
+            'resources.*.url' => 'required|url|max:2048',
+            'resources.*.type' => 'required|in:document,repo,paper,video,article',
+            'resources.*.notes' => 'nullable|string',
+            'deliverables' => 'nullable|array',
+            'deliverables.*.title' => 'required|string|max:255',
+            'deliverables.*.type' => 'required|in:presentation_slides,written_document,audio_recording,code_repository,working_prototype,cheat_sheet,performance_benchmark,other',
+            'deliverables.*.requirement' => 'required|in:mandatory,optional',
+            'deliverables.*.description' => 'nullable|string',
+            'deliverables.*.dueDate' => 'nullable|date',
+            'deliverables.*.status' => 'nullable|in:not_started,in_progress,submitted,accepted,changes_requested,overdue',
         ]);
 
         $user = $request->user();
@@ -125,6 +137,28 @@ class ProposalController extends Controller
             ],
             'submitted_at' => ($validated['status'] ?? '') === 'pending_review' ? now() : null,
         ]);
+
+        foreach ($validated['resources'] ?? [] as $resource) {
+            $proposal->resources()->create([
+                'id' => 'res_'.Str::ulid(),
+                'title' => $resource['title'],
+                'url' => $resource['url'],
+                'type' => $resource['type'],
+                'notes' => $resource['notes'] ?? null,
+            ]);
+        }
+
+        foreach ($validated['deliverables'] ?? [] as $deliverable) {
+            $proposal->deliverables()->create([
+                'id' => 'DLV-'.now()->year.'-'.Str::upper(Str::random(8)),
+                'title' => $deliverable['title'],
+                'type' => $deliverable['type'],
+                'requirement' => $deliverable['requirement'],
+                'description' => $deliverable['description'] ?? null,
+                'due_date' => $deliverable['dueDate'] ?? $validated['targetCompletionDate'],
+                'status' => $deliverable['status'] ?? 'not_started',
+            ]);
+        }
 
         AuditLogService::log(
             $user,
