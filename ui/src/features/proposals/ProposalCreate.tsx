@@ -17,6 +17,13 @@ const DELIVERABLE_TYPES: DeliverableType[] = [
   "other",
 ];
 
+const normalizeResourceUrl = (value: unknown): string => {
+  const raw = String(value ?? "").trim();
+  const urlMatch = raw.match(/https?:\/\/[^\s\])>]+/i);
+
+  return (urlMatch?.[0] ?? raw).trim();
+};
+
 const PROPOSAL_JSON_PROMPT = `Format this technical research proposal idea as ONLY valid JSON using this exact shape:
 {
   "title": "160 characters or less",
@@ -172,7 +179,7 @@ export const ProposalCreate: FC = () => {
           .filter((r: any) => r?.title && r?.url)
           .map((r: any) => ({
             title: String(r.title),
-            url: String(r.url),
+            url: normalizeResourceUrl(r.url),
             type: ["document", "repo", "paper", "video", "article"].includes(r.type) ? r.type : "document",
             notes: r.notes === undefined ? undefined : String(r.notes),
           }))
@@ -248,6 +255,10 @@ export const ProposalCreate: FC = () => {
     try {
       const reviewer = users.find((u) => u.id === selectedReviewerId);
       const tags = tagInput.split(",").map((t) => t.trim()).filter(Boolean);
+      const normalizedResources = resources.map((resource) => ({
+        ...resource,
+        url: normalizeResourceUrl(resource.url),
+      }));
 
       const prop = await createProposal({
         title,
@@ -262,7 +273,7 @@ export const ProposalCreate: FC = () => {
         targetCompletionDate,
         presentationDurationMinutes,
         reviewer,
-        resources,
+        resources: normalizedResources,
         deliverables,
         status: "draft",
       });
@@ -287,6 +298,10 @@ export const ProposalCreate: FC = () => {
     try {
       const reviewer = users.find((u) => u.id === selectedReviewerId);
       const tags = tagInput.split(",").map((t) => t.trim()).filter(Boolean);
+      const normalizedResources = resources.map((resource) => ({
+        ...resource,
+        url: normalizeResourceUrl(resource.url),
+      }));
 
       const prop = await createProposal({
         title,
@@ -301,7 +316,7 @@ export const ProposalCreate: FC = () => {
         targetCompletionDate,
         presentationDurationMinutes,
         reviewer,
-        resources,
+        resources: normalizedResources,
         deliverables,
         status: "pending_review",
       });
